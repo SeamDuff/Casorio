@@ -450,6 +450,7 @@
   }
   /* Ceremonia, fiesta y agendar en blanco */
   .lugares{background:#fff!important}
+  .cuenta-banco code{font-variant-numeric:lining-nums tabular-nums;letter-spacing:.02em}
 </style>
 </head>
 <body class="cerrado">
@@ -521,7 +522,7 @@
     <div class="nombres"><h1 id="txt-novios"></h1></div>
   </div>
   <div class="abajo">
-    <div class="acomp">Acompañanos <i>a celebrar</i> nuestra boda</div>
+    <div class="acomp">Acompañanos <i>a celebrar</i> nuestro casamiento</div>
     <div class="fecha-caja" id="txt-fecha-corta"></div>
     <div class="cuenta">
       <div><b id="c-dias">0</b><span>días</span></div>
@@ -741,8 +742,8 @@ const EVENTO = {
   regalos: "Lo más importante es que vengas. Si igual querés hacernos un regalo, acá van nuestros datos.",
   // Cuentas para regalos. Poné null en vez de la lista para ocultar los datos.
   cuentas: [
-    { moneda:"Pesos",   titular:"[Nombre]", banco:"[Banco]", cbu:"[CBU]", alias:"[ALIAS]" },   // [COMPLETAR]
-    { moneda:"Dólares", titular:"[Nombre]", banco:"[Banco]", cbu:"[CBU]", alias:"[ALIAS]" }    // [COMPLETAR]
+    { moneda:"Pesos",   titular:"Maria Candela Ramos", banco:"Mercado Pago", clave:"CVU", cbu:"0000003100004618590010", alias:"cande.sean" },
+    { moneda:"Dólares", titular:"Maria Candela Ramos", banco:"Mercado Pago", clave:"CBU", cbu:"3220001888078771410016", alias:"cande.sean.usd" }
   ],
 
   // A dónde se mandan las confirmaciones y canciones (la base del sitio, la misma de las mesas).
@@ -861,7 +862,7 @@ document.addEventListener("click", () => $("menu-agendar").classList.add("oculto
 if (EVENTO.cuentas && EVENTO.cuentas.length) {
   const fila = (k, v, copiable) => `<div><span>${k}</span><code>${esc(v)}${copiable ? `<button class="copiar" data-v="${esc(v)}">copiar</button>` : ""}</code></div>`;
   $("cuentas").innerHTML = EVENTO.cuentas.map(c => `<div class="cuenta-banco"><h4>${esc(c.moneda)}</h4>` +
-    fila("Titular", c.titular) + fila("Banco", c.banco) + fila("CBU", c.cbu, true) + fila("Alias", c.alias, true) + `</div>`).join("");
+    fila("Titular", c.titular) + fila("Banco", c.banco) + fila(c.clave || "CBU", c.cbu, true) + fila("Alias", c.alias, true) + `</div>`).join("");
   $("btn-banco").onclick = () => { $("cuentas").classList.add("visible"); $("btn-banco").classList.add("oculto"); };
   $("cuentas").addEventListener("click", e => {
     const b = e.target.closest(".copiar"); if (!b) return;
