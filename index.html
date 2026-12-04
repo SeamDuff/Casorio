@@ -73,9 +73,45 @@
   #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 16px;border-radius:20px;font-family:system-ui,sans-serif;font-size:13px;opacity:0;transition:.3s;pointer-events:none;z-index:50}
   #toast.show{opacity:1}
   .print-only{display:none}
+  .tabs{display:flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px}
+  .tabs button{border:none;background:none;padding:6px 14px;border-radius:7px;cursor:pointer;color:var(--muted)}
+  .tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  body.view-envios main, body.view-envios .toolbar, body.view-envios #stats{display:none}
+  body:not(.view-envios) #envios{display:none}
+  .tag.si{background:var(--ok);color:#fff}
+  .tag.no{background:var(--bad);color:#fff}
+  .guest.novienen .n{text-decoration:line-through;opacity:.6}
+  #envios{padding:16px 20px;max-width:1100px;margin:0 auto;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px}
+  #envios h2{font-family:Georgia,serif;font-weight:normal;font-size:18px;margin:22px 0 8px}
+  .env-stats{display:flex;flex-wrap:wrap;gap:10px}
+  .env-stats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-width:120px;font-size:12px;color:var(--muted)}
+  .env-stats b{display:block;font-family:Georgia,serif;font-weight:normal;font-size:22px;color:var(--ink)}
+  .env-msgs{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:12px}
+  .env-msgs summary{cursor:pointer}
+  .env-msgs label{display:block;font-size:12px;color:var(--muted);margin:10px 0 3px}
+  .env-filtros{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:14px}
+  .env-filtros input{max-width:240px}
+  .chip{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:4px 11px;cursor:pointer;font-size:13px;color:var(--ink)}
+  .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+  .chip small{opacity:.7}
+  .erow{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;display:grid;grid-template-columns:minmax(160px,1.3fr) minmax(130px,.8fr) auto;gap:8px 12px;align-items:center}
+  .erow .who b{font-weight:600}
+  .erow .who small{display:block;color:var(--muted);font-size:12px}
+  .erow .tel{font-size:13px}
+  .erow .tel.mal{border-color:var(--warn)}
+  .erow .acc{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+  .erow .det{grid-column:1/-1;font-size:12.5px;color:#5e5650;border-top:1px dashed var(--line);padding-top:6px}
+  .estado{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;margin-top:4px;background:#eee;color:#555}
+  .estado.si{background:#e3efe1;color:#3d6b38}.estado.no{background:#f6e0de;color:#9a3a33}.estado.env{background:#f7ecd2;color:#87601f}
+  .btn.wa{background:#2f6f4f;border-color:#2f6f4f;color:#fff;text-decoration:none;display:inline-block}
+  a.btn{text-decoration:none}
+  .song{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 11px;margin-top:6px;font-size:13px}
+  .song small{color:var(--muted)}
+  @media (max-width:700px){ .erow{grid-template-columns:1fr} .erow .acc{justify-content:flex-start} }
   @media (max-width:800px){ main{grid-template-columns:1fr} aside{border-right:none;border-bottom:1px solid var(--line)} .pool{max-height:300px} }
   @media print{
-    header .toolbar, aside, .no-print, .tfoot, .guest .x{display:none!important}
+    header .toolbar, header .tabs, aside, .no-print, .tfoot, .guest .x, #envios{display:none!important}
+    body.view-envios main{display:block!important}
     header{position:static;border:none}
     main{display:block}
     body{background:#fff}
@@ -89,6 +125,7 @@
 <body>
 <header>
   <h1 id="title">Mesas del casamiento<small id="sync">Arrastrá invitados a las mesas · se guarda solo en este navegador</small></h1>
+  <nav class="tabs"><button id="tabMesas" class="on" onclick="setView('mesas')">Mesas</button><button id="tabEnvios" onclick="setView('envios')">Envíos</button></nav>
   <div class="stats" id="stats"></div>
   <div class="toolbar">
     <button class="btn" onclick="openPaste()">Pegar lista</button>
@@ -125,6 +162,27 @@
   </section>
 </main>
 
+<div id="envios">
+  <div class="env-stats" id="envStats"></div>
+  <details class="env-msgs">
+    <summary>Mensajes de WhatsApp (tocá para editarlos)</summary>
+    <label>Invitación</label>
+    <textarea id="msgInvite" rows="5"></textarea>
+    <label>Recordatorio (para quien no respondió)</label>
+    <textarea id="msgReminder" rows="4"></textarea>
+    <p class="hint"><b>{nombre}</b> se cambia por el nombre del invitado tal como está en la lista, y <b>{link}</b> por su invitación personal. Cargá los nombres como quieran que los salude (ej: "Martín", "Juan y Ana").</p>
+  </details>
+  <div class="env-filtros">
+    <input type="text" id="eq" placeholder="Buscar…" oninput="renderEnvios()">
+    <span id="envFiltros" style="display:contents"></span>
+  </div>
+  <div id="envList"></div>
+  <div id="envSinCodigo"></div>
+  <h2>Canciones sugeridas</h2>
+  <div id="songs"></div>
+  <p class="hint" style="margin-top:18px">El botón WhatsApp abre el chat con el mensaje listo y marca la invitación como enviada. Si el invitado no tiene teléfono, WhatsApp te deja elegir el contacto. Las respuestas aparecen solas (se actualizan cada 30 segundos).</p>
+</div>
+
 <dialog id="dGuest">
   <h3 id="dGuestTitle">Invitado</h3>
   <label>Nombre</label>
@@ -139,6 +197,9 @@
   <datalist id="groupList"></datalist>
   <label>Notas (dieta, alergias, niños, etc.)</label>
   <input type="text" id="gNotes" placeholder="Ej: celíaco, vegetariana, silla para bebé">
+  <label>Celular (para mandarle la invitación por WhatsApp)</label>
+  <input type="text" id="gPhone" inputmode="tel" placeholder="Ej: 11 2345 6789">
+  <div class="hint" id="gLink" style="margin-top:6px"></div>
   <label>Mesa</label>
   <select id="gTable"></select>
   <div class="actions">
@@ -152,10 +213,10 @@
 <dialog id="dPaste">
   <h3>Pegar lista de invitados</h3>
   <p class="hint">Una persona (o pareja) por línea. Podés pegar directo desde Excel o Google Sheets. Columnas, separadas por tab, <b>;</b> o coma:<br>
-  <code>Nombre ; +1 ; Grupo ; Notas</code><br>
+  <code>Nombre ; +1 ; Grupo ; Notas ; Celular</code><br>
   En la columna +1 poné <b>si</b>, <b>1</b> o el nombre del acompañante. También vale escribir <code>Juan Pérez + Ana</code> o <code>Juan Pérez +1</code>.</p>
-  <textarea id="pasteText" rows="10" placeholder="Lucía Gómez; si; Amigos facu; vegetariana
-Martín Díaz + Sofía; ; Familia novio
+  <textarea id="pasteText" rows="10" placeholder="Lucía Gómez; si; Amigos facu; vegetariana; 11 2345 6789
+Martín Díaz + Sofía; ; Familia novio; ; 351 555 1234
 Abuela Rosa; no; Familia novia; silla cerca del baño"></textarea>
   <label class="chk"><input type="checkbox" id="pasteReplace"> Reemplazar todos los invitados actuales</label>
   <div class="actions">
@@ -174,6 +235,32 @@ let state, selectedId = null, editingId = null, groupFilter = null;
 const uid = () => Math.random().toString(36).slice(2,10);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const seats = g => 1 + (g.plusOne ? 1 : 0);
+
+// ---------- códigos de invitación y respuestas ----------
+const SITE = location.protocol.startsWith('http') ? location.origin : 'https://casorio-delta.vercel.app';
+const ABC = 'abcdefghjkmnpqrstuvwxyz23456789';
+function newCode(){ const taken = new Set(state.guests.map(g=>g.code)); let c; do{ c=''; for(let i=0;i<7;i++) c+=ABC[Math.floor(Math.random()*ABC.length)]; }while(taken.has(c)); return c; }
+function ensureCodes(){ let changed=false; (state.guests||[]).forEach(g=>{ if(!g.code){ g.code=newCode(); changed=true; } }); return changed; }
+const linkOf = g => `${SITE}/invitacion/?c=${g.code}`;
+let rsvp = {}, canciones = [];
+const resp = g => (g && g.code && rsvp[g.code]) || null;
+// Celular argentino a formato de WhatsApp (549 + área + número). Con "+" adelante se respeta tal cual (otros países).
+function waNum(p){
+  const raw = String(p||'').trim(); let d = raw.replace(/\D/g,'');
+  if(!d) return '';
+  if(raw.startsWith('+') && !d.startsWith('54')) return d.length>=8 ? d : '';
+  if(d.startsWith('00')) d = d.slice(2);
+  if(d.startsWith('54')){ d = d.slice(2); if(d.startsWith('9')) d = d.slice(1); }
+  if(d.startsWith('0')) d = d.slice(1);
+  if(d.length===12){ for(const n of [2,3,4]) if(d.slice(n,n+2)==='15'){ d = d.slice(0,n)+d.slice(n+2); break; } }
+  return d.length===10 ? '549'+d : '';
+}
+const DEF_MSGS = {
+  invite: '¡Hola {nombre}! 💍 Nos casamos el 3 de abril de 2027 y queremos que estés. Acá está tu invitación, con todos los datos y para confirmar:\n{link}\n\nCande & Sean',
+  reminder: '¡Hola {nombre}! ¿Cómo andás? Te recordamos confirmar si venís al casamiento antes del 1 de marzo. Es acá:\n{link}\n\n¡Gracias! Cande & Sean'
+};
+const msgs = () => Object.assign({}, DEF_MSGS, state.msgs||{});
+const fill = (tpl, g) => tpl.replace(/\{nombre\}/g, ()=>g.name).replace(/\{link\}/g, ()=>linkOf(g));
 
 function sample(){
   const t = (n,c,s='redonda') => ({id:uid(),name:n,capacity:c,shape:s});
@@ -204,8 +291,16 @@ function sample(){
 function load(){
   try{ state = JSON.parse(localStorage.getItem(KEY)); }catch(e){ state = null; }
   if(!state || !Array.isArray(state.guests)) state = sample();
+  if(ensureCodes()) localStorage.setItem(KEY, JSON.stringify(state));
 }
-function save(){ localStorage.setItem(KEY, JSON.stringify(state)); queuePush(); }
+// Adopta el estado que vino del servidor (y le pone código a quien no tenga).
+function adopt(d){
+  remote.v = d.v; state = d.state;
+  const fixed = ensureCodes();
+  localStorage.setItem(KEY, JSON.stringify(state)); render(); showLast(d);
+  if(fixed) queuePush();
+}
+function save(){ ensureCodes(); localStorage.setItem(KEY, JSON.stringify(state)); queuePush(); }
 
 // ---------- sincronización con el servidor (Vercel + Upstash) ----------
 // Si la página se abre desde un servidor que tiene /api/mesas, todo se comparte entre quienes tengan la contraseña.
@@ -232,10 +327,11 @@ async function connect(){
     if(res.status!==200){ setSync((res.data&&res.data.error)||'Error del servidor: se guarda solo acá', true); return; }
     if(!quien()){ const q = prompt('¿Quién sos? (para saber quién hizo el último cambio)', ''); if(q) localStorage.setItem(KEY+':quien', q.trim()); }
     remote.on = true;
-    if(res.data && res.data.state){ remote.v = res.data.v; state = res.data.state; localStorage.setItem(KEY, JSON.stringify(state)); render(); showLast(res.data); }
+    if(res.data && res.data.state) adopt(res.data);
     else { remote.v = 0; push(); }   // primera vez: sube lo que hay en este navegador
     setInterval(pull, 15000);
-    document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) pull(); });
+    loadRsvp(); setInterval(loadRsvp, 30000);
+    document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ pull(); loadRsvp(); } });
     return;
   }
   setSync('Sin contraseña: se guarda solo en este navegador', true);
@@ -249,8 +345,8 @@ async function push(){
     const res = await api('PUT', { v: remote.v, state, by: quien() });
     if(res.status===200){ remote.v = res.data.v; showLast(res.data); }
     else if(res.status===409 && res.data){
-      remote.v = res.data.v; state = res.data.state; localStorage.setItem(KEY, JSON.stringify(state)); render();
-      toast(`${res.data.by||'Alguien'} cambió algo al mismo tiempo. Cargué su versión: revisá tu último cambio.`); showLast(res.data);
+      adopt(res.data);
+      toast(`${res.data.by||'Alguien'} cambió algo al mismo tiempo. Cargué su versión: revisá tu último cambio.`);
     } else if(res.status===401){ localStorage.removeItem(KEY+':clave'); setSync('Contraseña vencida: recargá la página', true); remote.on=false; }
     else { setSync('No se pudo guardar en el servidor, reintento…', true); remote.dirty = true; }
   }catch(e){ setSync('Sin conexión, reintento…', true); remote.dirty = true; }
@@ -263,9 +359,18 @@ async function pull(){
   try{
     const res = await api('GET');
     if(res.status===200 && res.data && res.data.v !== remote.v){
-      remote.v = res.data.v; state = res.data.state; localStorage.setItem(KEY, JSON.stringify(state)); render(); showLast(res.data);
+      adopt(res.data);
       toast(`Actualicé con los cambios${res.data.by?' de '+res.data.by:''}`);
     }
+  }catch(e){}
+}
+async function loadRsvp(){
+  if(!remote.on || document.hidden) return;
+  try{
+    const r = await fetch('/api/respuestas', { headers:{'x-clave':clave()} });
+    if(r.status!==200) return;
+    const d = await r.json(); rsvp = d.rsvp||{}; canciones = d.canciones||[];
+    if(!document.querySelector('dialog[open]') && !document.activeElement?.matches('#envios input,#envios textarea')) render();
   }catch(e){}
 }
 function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2200); }
@@ -275,10 +380,15 @@ function groupColor(gr){ const i = groups().indexOf(gr); return gr && i>=0 ? PAL
 function used(tid){ return state.guests.filter(g=>g.tableId===tid).reduce((a,g)=>a+seats(g),0); }
 
 function guestHTML(g){
-  const sub = [g.plusOne ? (g.plusOneName ? '+ '+g.plusOneName : '+ acompañante') : '', g.group].filter(Boolean).join(' · ');
-  return `<div class="guest ${selectedId===g.id?'selected':''}" draggable="true" data-id="${g.id}" style="background:${groupColor(g.group)}">
+  const r = resp(g);
+  const acomp = r && r.asiste==='Sí' ? (r.acompanante ? '+ '+r.acompanante : (g.plusOne ? 'viene sin acompañante' : '')) : '';
+  const sub = [acomp || (g.plusOne ? (g.plusOneName ? '+ '+g.plusOneName : '+ acompañante') : ''), g.group].filter(Boolean).join(' · ');
+  const dietas = r ? [r.dieta, r.dieta_acompanante].filter(x=>x && x!=='Ninguna').join(' / ') : '';
+  const notes = [g.notes, dietas].filter(Boolean).join(' · ');
+  return `<div class="guest ${selectedId===g.id?'selected':''} ${r&&r.asiste==='No'?'novienen':''}" draggable="true" data-id="${g.id}" style="background:${groupColor(g.group)}">
     <span class="n">${esc(g.name)}${sub?`<small>${esc(sub)}</small>`:''}</span>
-    ${g.notes?`<span class="tag diet" title="${esc(g.notes)}">${esc(g.notes.length>14?g.notes.slice(0,13)+'…':g.notes)}</span>`:''}
+    ${r?(r.asiste==='Sí'?`<span class="tag si" title="Confirmó ${r.cantidad}">✓ ${r.cantidad}</span>`:'<span class="tag no" title="No viene">no viene</span>'):''}
+    ${notes?`<span class="tag diet" title="${esc(notes)}">${esc(notes.length>14?notes.slice(0,13)+'…':notes)}</span>`:''}
     ${g.plusOne?'<span class="tag plus" title="Ocupa 2 lugares">+1</span>':''}
     ${g.tableId?`<button class="x" title="Sacar de la mesa" data-unseat="${g.id}">✕</button>`:''}
   </div>`;
@@ -323,6 +433,7 @@ function render(){
       <div class="viz">${tableSVG(t,n)}</div>
       <div class="tguests">${gs.map(guestHTML).join('') || '<p class="hint" style="text-align:center">Soltá invitados acá</p>'}</div>
       ${diets?`<div class="hint">⚠ ${diets} con notas de comida/otras</div>`:''}
+      ${gs.some(g=>resp(g)?.asiste==='No')?`<div class="hint" style="color:var(--bad)">✕ ${gs.filter(g=>resp(g)?.asiste==='No').length} no vienen: sacalos para liberar lugar</div>`:''}
       <div class="tfoot">Lugares <input type="number" min="1" max="30" value="${t.capacity}" data-tcap="${t.id}">
         <select data-tshape="${t.id}"><option value="redonda" ${t.shape!=='rectangular'?'selected':''}>Redonda</option><option value="rectangular" ${t.shape==='rectangular'?'selected':''}>Rectangular</option></select>
         <span style="flex:1"></span><button class="btn small danger" data-tdel="${t.id}">Borrar</button></div>
@@ -340,10 +451,102 @@ function render(){
     <div class="stat"><b>${seated}</b>sentadas</div>
     <div class="stat ${people-seated?'bad':''}"><b>${people-seated}</b>sin mesa</div>
     <div class="stat ${cap<people?'bad':''}"><b>${cap}</b>lugares en ${state.tables.length} mesas</div>
-    ${over?`<div class="stat bad"><b>${over}</b>mesas pasadas</div>`:''}`;
+    ${over?`<div class="stat bad"><b>${over}</b>mesas pasadas</div>`:''}
+    ${Object.keys(rsvp).length?`<div class="stat"><b>${state.guests.reduce((a,g)=>a+(resp(g)?.asiste==='Sí'?resp(g).cantidad:0),0)}</b>confirmadas</div>`:''}`;
 
   document.getElementById('groupList').innerHTML = groups().map(g=>`<option value="${esc(g)}">`).join('');
+  if(view==='envios') renderEnvios();
 }
+
+// ---------- pestaña Envíos ----------
+let view = 'mesas', envFiltro = 'todos';
+function setView(v){
+  view = v; document.body.classList.toggle('view-envios', v==='envios');
+  document.getElementById('tabMesas').classList.toggle('on', v==='mesas');
+  document.getElementById('tabEnvios').classList.toggle('on', v==='envios');
+  if(v==='envios'){ const m = msgs(); document.getElementById('msgInvite').value = m.invite; document.getElementById('msgReminder').value = m.reminder; loadRsvp(); }
+  render();
+}
+function estado(g){
+  const r = resp(g);
+  if(r) return r.asiste==='Sí' ? 'si' : 'no';
+  return g.sentAt ? 'env' : 'nuevo';
+}
+const FILTROS = {
+  todos:        ['Todos', g=>true],
+  sinenviar:    ['Sin enviar', g=>estado(g)==='nuevo'],
+  sinresp:      ['Enviadas sin respuesta', g=>estado(g)==='env'],
+  si:           ['Confirmaron', g=>estado(g)==='si'],
+  no:           ['No vienen', g=>estado(g)==='no'],
+  sinmesa:      ['Confirmaron y sin mesa', g=>estado(g)==='si' && !g.tableId],
+  sintel:       ['Sin celular', g=>!waNum(g.phone)],
+};
+const fdate = iso => { try{ return new Date(iso).toLocaleDateString('es-AR',{day:'numeric',month:'short'}); }catch(e){ return ''; } };
+function renderEnvios(){
+  const G = state.guests;
+  const n = k => G.filter(FILTROS[k][1]).length;
+  const personas = G.reduce((a,g)=>a+(estado(g)==='si'?resp(g).cantidad:0),0);
+  document.getElementById('envStats').innerHTML = `
+    <div><b>${G.length}</b>invitaciones</div>
+    <div><b>${G.length-n('sinenviar')}</b>enviadas</div>
+    <div><b>${n('si')+n('no')}</b>respondieron</div>
+    <div><b>${personas}</b>personas confirmadas</div>
+    <div><b>${n('no')}</b>no vienen</div>
+    <div><b>${n('sinresp')}</b>esperando respuesta</div>`;
+  document.getElementById('envFiltros').innerHTML = Object.entries(FILTROS).map(([k,[t]])=>`<button class="chip ${envFiltro===k?'on':''}" data-filtro="${k}">${t} <small>${n(k)}</small></button>`).join('');
+  const q = document.getElementById('eq').value.trim().toLowerCase();
+  const lista = G.filter(FILTROS[envFiltro][1]).filter(g=>!q || [g.name,g.plusOneName,g.group,g.phone].join(' ').toLowerCase().includes(q))
+    .sort((a,b)=>(a.group||'').localeCompare(b.group||'','es')||a.name.localeCompare(b.name,'es'));
+  const tname = id => (state.tables.find(t=>t.id===id)||{}).name || '';
+  document.getElementById('envList').innerHTML = lista.map(g=>{
+    const r = resp(g), e = estado(g), wa = waNum(g.phone);
+    const est = e==='si' ? `Confirmó · ${r.cantidad} ${r.cantidad>1?'personas':'persona'}` : e==='no' ? 'No viene' : e==='env' ? `Enviada el ${fdate(g.sentAt)}${g.remindedAt?` · recordada el ${fdate(g.remindedAt)}`:''}` : 'Sin enviar';
+    const waLink = (tpl, kind) => `<a class="btn small ${kind==='sent'?'wa':''}" target="_blank" rel="noopener" data-wa="${kind}" data-id="${g.id}" href="https://wa.me/${wa}?text=${encodeURIComponent(fill(tpl,g))}">${kind==='sent'?(g.sentAt?'Reenviar':'WhatsApp'):'Recordar'}</a>`;
+    const det = r ? [
+        r.asiste==='Sí' && r.acompanante ? `Acompañante: <b>${esc(r.acompanante)}</b>` : '',
+        r.dieta && r.dieta!=='Ninguna' ? `Comida: ${esc(r.dieta)}` : '',
+        r.dieta_acompanante && r.dieta_acompanante!=='Ninguna' ? `Comida acompañante: ${esc(r.dieta_acompanante)}` : '',
+        r.mensaje ? `“${esc(r.mensaje)}”` : '',
+        r.asiste==='Sí' ? (g.tableId ? `Mesa: ${esc(tname(g.tableId))}` : '<span style="color:var(--bad)">Sin mesa</span>') : '',
+        `<span style="color:var(--muted)">respondió el ${fdate(r.at)}${r.nombre && r.nombre!==g.name?` como “${esc(r.nombre)}”`:''}</span>`
+      ].filter(Boolean).join(' · ') : '';
+    return `<div class="erow">
+      <div class="who"><b>${esc(g.name)}</b>${g.plusOne?' <span class="tag plus">+1</span>':''}<small>${esc(g.group||'')}</small><span class="estado ${e}">${est}</span></div>
+      <input type="text" class="tel ${g.phone&&!wa?'mal':''}" inputmode="tel" data-phone="${g.id}" value="${esc(g.phone||'')}" placeholder="Celular" title="${g.phone&&!wa?'No reconozco este número: usá el formato 11 2345 6789':''}">
+      <div class="acc">
+        ${waLink(msgs().invite,'sent')}
+        ${e==='env'?waLink(msgs().reminder,'rem'):''}
+        <button class="btn small" data-copy="${g.id}">Copiar link</button>
+        ${e==='nuevo'?`<button class="btn small" data-mark="${g.id}">Marcar enviada</button>`:''}
+        ${e==='env'?`<button class="btn small" data-unmark="${g.id}" title="Volver a 'sin enviar'">↺</button>`:''}
+        ${r?`<button class="btn small danger" data-delr="${esc(g.code)}" title="Borrar esta respuesta (por ejemplo, si fue una prueba)">Borrar respuesta</button>`:''}
+      </div>
+      ${det?`<div class="det">${det}</div>`:''}
+    </div>`;
+  }).join('') || '<p class="hint">No hay invitados en este filtro.</p>';
+  const huerfanas = Object.entries(rsvp).filter(([k])=>!G.some(g=>g.code===k));
+  document.getElementById('envSinCodigo').innerHTML = huerfanas.length ? `<h2>Respuestas sin invitado en la lista</h2><p class="hint">Llegaron desde un link sin código o de alguien que borraron de la lista.</p>` +
+    huerfanas.map(([k,r])=>`<div class="song"><b>${esc(r.nombre)}</b> · ${r.asiste==='Sí'?`viene (${r.cantidad})${r.acompanante?' con '+esc(r.acompanante):''}`:'no viene'}${r.dieta&&r.dieta!=='Ninguna'?' · '+esc(r.dieta):''}${r.mensaje?` · “${esc(r.mensaje)}”`:''} <small>${fdate(r.at)}</small> <button class="btn small danger" data-delr="${esc(k)}">Borrar</button></div>`).join('') : '';
+  document.getElementById('songs').innerHTML = canciones.length ? canciones.map(c=>`<div class="song">♪ ${esc(c.cancion)} <small>· ${esc(c.invitado||c.nombre||'sin nombre')} · ${fdate(c.at)}</small></div>`).join('') : '<p class="hint">Todavía nadie sugirió canciones.</p>';
+}
+document.addEventListener('click', async e=>{
+  const f = e.target.closest('[data-filtro]'); if(f){ envFiltro = f.dataset.filtro; renderEnvios(); return; }
+  const w = e.target.closest('[data-wa]');
+  if(w){ const g = state.guests.find(x=>x.id===w.dataset.id); if(g){ if(w.dataset.wa==='sent'){ if(!g.sentAt) g.sentAt = new Date().toISOString(); } else g.remindedAt = new Date().toISOString(); setTimeout(commit, 300); } return; }
+  const c = e.target.closest('[data-copy]');
+  if(c){ const g = state.guests.find(x=>x.id===c.dataset.copy); try{ await navigator.clipboard.writeText(linkOf(g)); toast('Link copiado'); }catch(err){ prompt('Copiá el link:', linkOf(g)); } return; }
+  const m = e.target.closest('[data-mark]'); if(m){ state.guests.find(x=>x.id===m.dataset.mark).sentAt = new Date().toISOString(); commit(); return; }
+  const u = e.target.closest('[data-unmark]'); if(u){ const g = state.guests.find(x=>x.id===u.dataset.unmark); delete g.sentAt; delete g.remindedAt; commit(); return; }
+  const d = e.target.closest('[data-delr]');
+  if(d){ if(!confirm('¿Borrar esta respuesta? El invitado va a poder confirmar de nuevo con su link.')) return;
+    const r = await fetch('/api/respuestas?c='+encodeURIComponent(d.dataset.delr), { method:'DELETE', headers:{'x-clave':clave()} });
+    if(r.ok){ delete rsvp[d.dataset.delr]; render(); toast('Respuesta borrada'); } else toast('No se pudo borrar'); return; }
+});
+document.addEventListener('change', e=>{
+  const t = e.target;
+  if(t.dataset.phone){ state.guests.find(x=>x.id===t.dataset.phone).phone = t.value.trim(); commit(); }
+  if(t.id==='msgInvite' || t.id==='msgReminder'){ state.msgs = { invite: document.getElementById('msgInvite').value, reminder: document.getElementById('msgReminder').value }; commit(); toast('Mensaje guardado'); }
+});
 
 function commit(){ save(); render(); }
 
@@ -426,6 +629,8 @@ function openGuest(id){
   document.getElementById('gPlusName').value = g.plusOneName||'';
   document.getElementById('gGroup').value = g.group||'';
   document.getElementById('gNotes').value = g.notes||'';
+  document.getElementById('gPhone').value = g.phone||'';
+  document.getElementById('gLink').innerHTML = id && g.code ? `Link de su invitación: <a href="${esc(linkOf(g))}" target="_blank" rel="noopener">${esc(linkOf(g))}</a>` : '';
   document.getElementById('gTable').innerHTML = '<option value="">Sin mesa</option>' + state.tables.map(t=>`<option value="${t.id}" ${g.tableId===t.id?'selected':''}>${esc(t.name)} (${used(t.id)}/${t.capacity})</option>`).join('');
   document.getElementById('gDel').style.display = id?'':'none';
   dGuest.showModal(); document.getElementById('gName').focus();
@@ -433,9 +638,10 @@ function openGuest(id){
 function saveGuest(){
   const name = document.getElementById('gName').value.trim(); if(!name) return toast('Falta el nombre');
   const data = { name, plusOne:document.getElementById('gPlus').checked, plusOneName:document.getElementById('gPlusName').value.trim(),
-    group:document.getElementById('gGroup').value.trim(), notes:document.getElementById('gNotes').value.trim(), tableId:document.getElementById('gTable').value||null };
+    group:document.getElementById('gGroup').value.trim(), notes:document.getElementById('gNotes').value.trim(), tableId:document.getElementById('gTable').value||null,
+    phone:document.getElementById('gPhone').value.trim() };
   if(!data.plusOne) data.plusOneName='';
-  if(editingId) Object.assign(state.guests.find(x=>x.id===editingId), data); else state.guests.push({id:uid(),...data});
+  if(editingId) Object.assign(state.guests.find(x=>x.id===editingId), data); else state.guests.push({id:uid(),code:newCode(),...data});
   dGuest.close(); commit();
 }
 function deleteGuest(){ if(!confirm('¿Borrar este invitado?')) return; state.guests = state.guests.filter(g=>g.id!==editingId); dGuest.close(); commit(); }
@@ -446,13 +652,13 @@ function openPaste(){ document.getElementById('pasteText').value=''; dPaste.show
 function parseLine(line){
   let cols = line.includes('\t') ? line.split('\t') : line.includes(';') ? line.split(';') : line.split(',');
   cols = cols.map(c=>c.trim());
-  let [name='', plus='', group='', notes=''] = cols;
+  let [name='', plus='', group='', notes='', phone=''] = cols;
   let plusOne = false, plusOneName = '';
   const m = name.match(/^(.*?)\s*\+\s*(.*)$/);
   if(m){ name = m[1].trim(); plusOne = true; if(m[2] && m[2]!=='1') plusOneName = m[2].trim(); }
   const p = plus.toLowerCase();
   if(p && !['no','0','n','false','-'].includes(p)){ plusOne = true; if(!['si','sí','1','s','x','yes','true','+1'].includes(p)) plusOneName = plus; }
-  return name ? {id:uid(), name, plusOne, plusOneName, group, notes, tableId:null} : null;
+  return name ? {id:uid(), code:newCode(), name, plusOne, plusOneName, group, notes, phone, tableId:null} : null;
 }
 function doPaste(){
   const lines = document.getElementById('pasteText').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
@@ -469,9 +675,11 @@ const stamp = () => new Date().toISOString().slice(0,10);
 function exportJSON(){ download(`mesas-casamiento-${stamp()}.json`, JSON.stringify(state,null,2), 'application/json'); }
 function csvCell(v){ v = String(v ?? ''); return /[",;\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
 function exportCSV(){
-  const rows = [['Nombre','+1','Acompañante','Grupo','Notas','Mesa','Lugares']];
+  const rows = [['Nombre','+1','Acompañante','Grupo','Notas','Mesa','Lugares','Celular','Link','Estado','Confirmados','Comida']];
+  const est = {nuevo:'Sin enviar', env:'Enviada', si:'Confirmó', no:'No viene'};
   const tname = id => (state.tables.find(t=>t.id===id)||{}).name || '';
-  [...state.guests].sort((a,b)=>tname(a.tableId).localeCompare(tname(b.tableId),'es',{numeric:true})).forEach(g=>rows.push([g.name,g.plusOne?'si':'no',g.plusOneName,g.group,g.notes,tname(g.tableId),seats(g)]));
+  [...state.guests].sort((a,b)=>tname(a.tableId).localeCompare(tname(b.tableId),'es',{numeric:true})).forEach(g=>{ const r = resp(g);
+    rows.push([g.name,g.plusOne?'si':'no',(r&&r.acompanante)||g.plusOneName,g.group,g.notes,tname(g.tableId),seats(g),g.phone||'',g.code?linkOf(g):'',est[estado(g)],r?r.cantidad:'',r?[r.dieta,r.dieta_acompanante].filter(x=>x&&x!=='Ninguna').join(' / '):'']); });
   download(`invitados-mesas-${stamp()}.csv`, '﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\n'), 'text/csv');
 }
 function parseCSV(text){
@@ -497,14 +705,14 @@ function importFile(file){
         const head = rows[0].map(h=>h.trim().toLowerCase());
         const idx = k => head.findIndex(h=>h.startsWith(k));
         const hasHead = idx('nombre')>=0;
-        const I = hasHead ? {n:idx('nombre'),p:idx('+1'),a:idx('acomp'),g:idx('grupo'),o:idx('nota'),m:idx('mesa')} : {n:0,p:1,a:-1,g:2,o:3,m:-1};
+        const I = hasHead ? {n:idx('nombre'),p:idx('+1'),a:idx('acomp'),g:idx('grupo'),o:idx('nota'),m:idx('mesa'),t:Math.max(idx('celu'),idx('tel'))} : {n:0,p:1,a:-1,g:2,o:3,m:-1,t:4};
         const body = hasHead ? rows.slice(1) : rows;
         const replace = confirm('¿Reemplazar los invitados actuales? (Aceptar = reemplazar, Cancelar = sumar a la lista)');
         if(replace) state.guests = [];
         let n=0;
         body.forEach(r=>{
           const get = i => i>=0 ? (r[i]||'').trim() : '';
-          const g = parseLine([get(I.n), get(I.a) || get(I.p), get(I.g), get(I.o)].join('\t')); if(!g) return;
+          const g = parseLine([get(I.n), get(I.a) || get(I.p), get(I.g), get(I.o), get(I.t)].join('\t')); if(!g) return;
           const mesa = get(I.m);
           if(mesa){ let t = state.tables.find(t=>t.name.toLowerCase()===mesa.toLowerCase()); if(!t){ t={id:uid(),name:mesa,capacity:10,shape:'redonda'}; state.tables.push(t);} g.tableId=t.id; }
           state.guests.push(g); n++;

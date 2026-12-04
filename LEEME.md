@@ -1,17 +1,31 @@
-# Mesas compartidas (Vercel + Upstash)
+# Casorio: mesas + invitación (Vercel + Upstash)
+
+## Qué hay en el sitio
+- `/` → organizador de mesas, con dos pestañas:
+  - **Mesas**: arrastrar invitados a las mesas (como siempre).
+  - **Envíos**: mandar la invitación por WhatsApp a cada invitado y ver quién confirmó.
+- `/invitacion/?c=CODIGO` → la invitación personalizada de cada invitado (nombre, si viene con +1, confirmación y canciones).
 
 ## Archivos
-- `index.html`: el organizador de mesas, ahora con guardado compartido. Si en el repo tu HTML tiene otro nombre, reemplazá ese archivo por este.
-- `api/mesas.js`: función de Vercel que lee y guarda las mesas en la base.
+- `index.html`: organizador de mesas + pestaña Envíos.
+- `invitacion/index.html` y `invitacion/fotos/`: la invitación.
+- `api/mesas.js`: lee y guarda las mesas (con contraseña).
+- `api/invitado.js`: público, le dice a la invitación el nombre y si tiene +1 según el código del link.
+- `api/confirmar.js`: público, guarda confirmaciones y canciones (si alguien responde dos veces, queda la última).
+- `api/respuestas.js`: con contraseña, la pestaña Envíos lee de acá las respuestas y canciones (y puede borrar una, por ejemplo las de prueba).
+- `api/_db.js`: conexión a la base, compartida por las funciones.
 
-## Pasos en Vercel (una sola vez)
-1. Entrá a tu proyecto en Vercel → pestaña **Storage** → **Create Database** → elegí **Upstash for Redis** (plan gratis) → crearla y **Connect** al proyecto. Esto agrega solo las variables `KV_REST_API_URL` y `KV_REST_API_TOKEN`.
-2. **Settings → Environment Variables** → agregá `MESAS_CLAVE` con la contraseña que van a usar vos y Cande.
-3. Subí `index.html` y la carpeta `api/` al repo. Vercel redeploya solo (si no, **Deployments → Redeploy**).
+## Configuración en Vercel (ya hecha)
+- Base Upstash conectada al proyecto (`KV_REST_API_URL`, `KV_REST_API_TOKEN`).
+- Variable `MESAS_CLAVE` con la contraseña de las mesas.
 
-## Uso
-- La primera vez pide la contraseña y tu nombre; quedan recordados en ese navegador.
-- Abrí la página primero en la compu donde ya cargaste invitados: si la base está vacía, sube lo que tengas ahí.
-- Cada cambio se guarda solo. La otra persona lo ve en unos 15 segundos (o al volver a la pestaña).
-- Arriba dice "Compartido ✓" y quién hizo el último cambio. Si los dos tocan algo en el mismo segundo, gana el primero y al otro le aparece un aviso para que repita su cambio.
-- Abierto como archivo suelto (doble clic) funciona como antes, solo en esa compu.
+## Cómo se usa
+1. Cargar a todos en la pestaña Mesas ("Pegar lista" acepta `Nombre ; +1 ; Grupo ; Notas ; Celular`). Una fila por invitación: si una pareja recibe un solo link, va en una fila con +1.
+2. Cada invitado tiene un código propio que se crea solo. Su link aparece al editarlo y en la pestaña Envíos.
+3. En **Envíos**: cargar el celular (ej. `11 2345 6789`), tocar **WhatsApp** → se abre el chat con el mensaje listo y queda marcada como enviada. Los textos de los mensajes se editan arriba (`{nombre}` y `{link}` se completan solos).
+4. Las confirmaciones aparecen solas: en Envíos (con acompañante, comida y mensaje) y en Mesas (✓ o "no viene"). Quien no viene no se saca solo de la mesa: se marca para que lo saquen ustedes.
+5. Filtros útiles: "Enviadas sin respuesta" (para mandar el **Recordatorio**) y "Confirmaron y sin mesa".
+
+## Ojo
+- No borrar y volver a crear a un invitado después de mandarle el link: el código nuevo es distinto y el link viejo deja de reconocerlo (igual su respuesta llega, en "Respuestas sin invitado en la lista").
+- Los links viejos de `generar-links.html` (`?i=` o `?n=`) siguen andando, pero esas respuestas no quedan asociadas a nadie de la lista.
