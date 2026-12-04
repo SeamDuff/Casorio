@@ -185,8 +185,10 @@
 
 <dialog id="dGuest">
   <h3 id="dGuestTitle">Invitado</h3>
-  <label>Nombre</label>
-  <input type="text" id="gName">
+  <div class="row"><div><label>Nombre (así lo saluda la invitación)</label>
+  <input type="text" id="gName" placeholder="Ej: Martín, Juan y Ana"></div>
+  <div><label>Apellido</label>
+  <input type="text" id="gLast"></div></div>
   <label class="chk"><input type="checkbox" id="gPlus" onchange="document.getElementById('gPlusWrap').style.display=this.checked?'':'none'"> Viene con +1</label>
   <div id="gPlusWrap" style="display:none">
     <label>Nombre del acompañante (si lo sabés)</label>
@@ -235,6 +237,7 @@ let state, selectedId = null, editingId = null, groupFilter = null;
 const uid = () => Math.random().toString(36).slice(2,10);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const seats = g => 1 + (g.plusOne ? 1 : 0);
+const full = g => [g.name, g.lastName].filter(Boolean).join(' ');   // nombre + apellido (el saludo usa solo el nombre)
 
 // ---------- códigos de invitación y respuestas ----------
 const SITE = location.protocol.startsWith('http') ? location.origin : 'https://casorio-delta.vercel.app';
@@ -386,7 +389,7 @@ function guestHTML(g){
   const dietas = r ? [r.dieta, r.dieta_acompanante].filter(x=>x && x!=='Ninguna').join(' / ') : '';
   const notes = [g.notes, dietas].filter(Boolean).join(' · ');
   return `<div class="guest ${selectedId===g.id?'selected':''} ${r&&r.asiste==='No'?'novienen':''}" draggable="true" data-id="${g.id}" style="background:${groupColor(g.group)}">
-    <span class="n">${esc(g.name)}${sub?`<small>${esc(sub)}</small>`:''}</span>
+    <span class="n">${esc(full(g))}${sub?`<small>${esc(sub)}</small>`:''}</span>
     ${r?(r.asiste==='Sí'?`<span class="tag si" title="Confirmó ${r.cantidad}">✓ ${r.cantidad}</span>`:'<span class="tag no" title="No viene">no viene</span>'):''}
     ${notes?`<span class="tag diet" title="${esc(notes)}">${esc(notes.length>14?notes.slice(0,13)+'…':notes)}</span>`:''}
     ${g.plusOne?'<span class="tag plus" title="Ocupa 2 lugares">+1</span>':''}
@@ -413,13 +416,13 @@ function tableSVG(t, n){
 function render(){
   document.getElementById('title').firstChild.textContent = state.title || 'Mesas del casamiento';
   const q = document.getElementById('q').value.trim().toLowerCase();
-  const match = g => (!q || [g.name,g.plusOneName,g.group,g.notes].join(' ').toLowerCase().includes(q)) && (!groupFilter || g.group===groupFilter);
+  const match = g => (!q || [full(g),g.plusOneName,g.group,g.notes].join(' ').toLowerCase().includes(q)) && (!groupFilter || g.group===groupFilter);
 
   // legend
   document.getElementById('legend').innerHTML = groups().map(gr=>`<span class="${groupFilter===gr?'on':''}" data-group="${esc(gr)}" style="background:${groupColor(gr)}">${esc(gr)}</span>`).join('');
 
   // pool
-  const pool = state.guests.filter(g=>!g.tableId && match(g)).sort((a,b)=>(a.group||'').localeCompare(b.group||'','es')||a.name.localeCompare(b.name,'es'));
+  const pool = state.guests.filter(g=>!g.tableId && match(g)).sort((a,b)=>(a.group||'').localeCompare(b.group||'','es')||full(a).localeCompare(full(b),'es'));
   document.getElementById('pool').innerHTML = pool.map(guestHTML).join('') || '<p class="hint" style="text-align:center">Nadie sin mesa 🎉</p>';
 
   // tables
@@ -495,8 +498,8 @@ function renderEnvios(){
     <div><b>${n('sinresp')}</b>esperando respuesta</div>`;
   document.getElementById('envFiltros').innerHTML = Object.entries(FILTROS).map(([k,[t]])=>`<button class="chip ${envFiltro===k?'on':''}" data-filtro="${k}">${t} <small>${n(k)}</small></button>`).join('');
   const q = document.getElementById('eq').value.trim().toLowerCase();
-  const lista = G.filter(FILTROS[envFiltro][1]).filter(g=>!q || [g.name,g.plusOneName,g.group,g.phone].join(' ').toLowerCase().includes(q))
-    .sort((a,b)=>(a.group||'').localeCompare(b.group||'','es')||a.name.localeCompare(b.name,'es'));
+  const lista = G.filter(FILTROS[envFiltro][1]).filter(g=>!q || [full(g),g.plusOneName,g.group,g.phone].join(' ').toLowerCase().includes(q))
+    .sort((a,b)=>(a.group||'').localeCompare(b.group||'','es')||full(a).localeCompare(full(b),'es'));
   const tname = id => (state.tables.find(t=>t.id===id)||{}).name || '';
   document.getElementById('envList').innerHTML = lista.map(g=>{
     const r = resp(g), e = estado(g), wa = waNum(g.phone);
@@ -511,7 +514,7 @@ function renderEnvios(){
         `<span style="color:var(--muted)">respondió el ${fdate(r.at)}${r.nombre && r.nombre!==g.name?` como “${esc(r.nombre)}”`:''}</span>`
       ].filter(Boolean).join(' · ') : '';
     return `<div class="erow">
-      <div class="who"><b>${esc(g.name)}</b>${g.plusOne?' <span class="tag plus">+1</span>':''}<small>${esc(g.group||'')}</small><span class="estado ${e}">${est}</span></div>
+      <div class="who"><b>${esc(full(g))}</b>${g.plusOne?' <span class="tag plus">+1</span>':''}<small>${esc(g.group||'')}</small><span class="estado ${e}">${est}</span></div>
       <input type="text" class="tel ${g.phone&&!wa?'mal':''}" inputmode="tel" data-phone="${g.id}" value="${esc(g.phone||'')}" placeholder="Celular" title="${g.phone&&!wa?'No reconozco este número: usá el formato 11 2345 6789':''}">
       <div class="acc">
         ${waLink(msgs().invite,'sent')}
@@ -624,6 +627,7 @@ function openGuest(id){
   const g = id ? state.guests.find(x=>x.id===id) : {name:'',plusOne:false,plusOneName:'',group:groupFilter||'',notes:'',tableId:null};
   document.getElementById('dGuestTitle').textContent = id ? 'Editar invitado' : 'Nuevo invitado';
   document.getElementById('gName').value = g.name;
+  document.getElementById('gLast').value = g.lastName||'';
   document.getElementById('gPlus').checked = g.plusOne;
   document.getElementById('gPlusWrap').style.display = g.plusOne?'':'none';
   document.getElementById('gPlusName').value = g.plusOneName||'';
@@ -639,7 +643,7 @@ function saveGuest(){
   const name = document.getElementById('gName').value.trim(); if(!name) return toast('Falta el nombre');
   const data = { name, plusOne:document.getElementById('gPlus').checked, plusOneName:document.getElementById('gPlusName').value.trim(),
     group:document.getElementById('gGroup').value.trim(), notes:document.getElementById('gNotes').value.trim(), tableId:document.getElementById('gTable').value||null,
-    phone:document.getElementById('gPhone').value.trim() };
+    phone:document.getElementById('gPhone').value.trim(), lastName:document.getElementById('gLast').value.trim() };
   if(!data.plusOne) data.plusOneName='';
   if(editingId) Object.assign(state.guests.find(x=>x.id===editingId), data); else state.guests.push({id:uid(),code:newCode(),...data});
   dGuest.close(); commit();
@@ -675,11 +679,11 @@ const stamp = () => new Date().toISOString().slice(0,10);
 function exportJSON(){ download(`mesas-casamiento-${stamp()}.json`, JSON.stringify(state,null,2), 'application/json'); }
 function csvCell(v){ v = String(v ?? ''); return /[",;\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
 function exportCSV(){
-  const rows = [['Nombre','+1','Acompañante','Grupo','Notas','Mesa','Lugares','Celular','Link','Estado','Confirmados','Comida']];
+  const rows = [['Nombre','Apellido','+1','Acompañante','Grupo','Notas','Mesa','Lugares','Celular','Link','Estado','Confirmados','Comida']];
   const est = {nuevo:'Sin enviar', env:'Enviada', si:'Confirmó', no:'No viene'};
   const tname = id => (state.tables.find(t=>t.id===id)||{}).name || '';
   [...state.guests].sort((a,b)=>tname(a.tableId).localeCompare(tname(b.tableId),'es',{numeric:true})).forEach(g=>{ const r = resp(g);
-    rows.push([g.name,g.plusOne?'si':'no',(r&&r.acompanante)||g.plusOneName,g.group,g.notes,tname(g.tableId),seats(g),g.phone||'',g.code?linkOf(g):'',est[estado(g)],r?r.cantidad:'',r?[r.dieta,r.dieta_acompanante].filter(x=>x&&x!=='Ninguna').join(' / '):'']); });
+    rows.push([g.name,g.lastName||'',g.plusOne?'si':'no',(r&&r.acompanante)||g.plusOneName,g.group,g.notes,tname(g.tableId),seats(g),g.phone||'',g.code?linkOf(g):'',est[estado(g)],r?r.cantidad:'',r?[r.dieta,r.dieta_acompanante].filter(x=>x&&x!=='Ninguna').join(' / '):'']); });
   download(`invitados-mesas-${stamp()}.csv`, '﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\n'), 'text/csv');
 }
 function parseCSV(text){
@@ -740,7 +744,7 @@ function importRows(rows){
   const head = rows[0].map(h=>String(h).trim().toLowerCase());
   const idx = k => head.findIndex(h=>h.startsWith(k));
   const hasHead = idx('nombre')>=0;
-  const I = hasHead ? {n:idx('nombre'),p:idx('+1'),a:idx('acomp'),g:idx('grupo'),o:idx('nota'),m:idx('mesa'),t:Math.max(idx('celu'),idx('tel'))} : {n:0,p:1,a:-1,g:2,o:3,m:-1,t:4};
+  const I = hasHead ? {n:idx('nombre'),l:idx('apellido'),p:idx('+1'),a:idx('acomp'),g:idx('grupo'),o:idx('nota'),m:idx('mesa'),t:Math.max(idx('celu'),idx('tel'))} : {n:0,l:-1,p:1,a:-1,g:2,o:3,m:-1,t:4};
   const body = hasHead ? rows.slice(1) : rows;
   const vistos = new Set(); let nuevos=0, actualizados=0;
   const plan = [];
@@ -749,25 +753,27 @@ function importRows(rows){
     const pl = get(I.p).toLowerCase(), acomp = get(I.a);
     const plusCol = ['no','0','n','false','-'].includes(pl) ? 'no' : (acomp || get(I.p));
     const g = parseLine([get(I.n).replace(/[\t;]/g,' '), plusCol, get(I.g), get(I.o), get(I.t)].map(x=>x.replace(/[\t]/g,' ')).join('\t')); if(!g) return;
+    g.lastName = get(I.l);
     plan.push({ g, mesa:get(I.m) });
   });
   if(!plan.length) return alert('No encontré invitados. ¿La primera columna es "Nombre"?');
-  const existentes = new Map(state.guests.map(g=>[normName(g.name), g]));
-  plan.forEach(x=>vistos.add(normName(x.g.name)));
-  const sobran = state.guests.filter(g=>!vistos.has(normName(g.name)));
-  const yaEstan = plan.filter(x=>existentes.has(normName(x.g.name))).length;
+  const existentes = new Map(state.guests.map(g=>[normName(full(g)), g]));
+  plan.forEach(x=>vistos.add(normName(full(x.g))));
+  const sobran = state.guests.filter(g=>!vistos.has(normName(full(g))));
+  const yaEstan = plan.filter(x=>existentes.has(normName(full(x.g)))).length;
   let borrar = false;
-  if(sobran.length) borrar = confirm(`La planilla tiene ${plan.length} invitados (${plan.length-yaEstan} nuevos, ${yaEstan} que ya estaban y se actualizan).\n\nEn la página hay ${sobran.length} que NO están en la planilla (por ejemplo: ${sobran.slice(0,3).map(g=>g.name).join(', ')}).\n\nAceptar = borrarlos · Cancelar = dejarlos`);
+  if(sobran.length) borrar = confirm(`La planilla tiene ${plan.length} invitados (${plan.length-yaEstan} nuevos, ${yaEstan} que ya estaban y se actualizan).\n\nEn la página hay ${sobran.length} que NO están en la planilla (por ejemplo: ${sobran.slice(0,3).map(full).join(', ')}).\n\nAceptar = borrarlos · Cancelar = dejarlos`);
   if(borrar){ const ids = new Set(sobran.map(g=>g.id)); state.guests = state.guests.filter(g=>!ids.has(g.id)); }
   plan.forEach(({g, mesa})=>{
     if(mesa){ let t = state.tables.find(t=>t.name.toLowerCase()===mesa.toLowerCase()); if(!t){ t={id:uid(),name:mesa,capacity:10,shape:'redonda'}; state.tables.push(t);} g.tableId=t.id; }
-    const ex = existentes.get(normName(g.name));
+    const ex = existentes.get(normName(full(g)));
     if(ex && state.guests.includes(ex)){
       ex.plusOne = g.plusOne; ex.plusOneName = g.plusOne ? (g.plusOneName || ex.plusOneName || '') : '';
+      ex.name = g.name; ex.lastName = g.lastName || '';   // mismo nombre completo: se respeta cómo viene partido en la planilla
       for(const k of ['group','notes','phone']) if(g[k]) ex[k] = g[k];
       if(g.tableId) ex.tableId = g.tableId;
       actualizados++;
-    } else { state.guests.push(g); existentes.set(normName(g.name), g); nuevos++; }
+    } else { state.guests.push(g); existentes.set(normName(full(g)), g); nuevos++; }
   });
   commit(); toast(`Listo: ${nuevos} nuevos, ${actualizados} actualizados${borrar?`, ${sobran.length} borrados`:''}`);
 }

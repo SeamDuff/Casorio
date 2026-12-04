@@ -20,7 +20,7 @@
 - Variable `MESAS_CLAVE` con la contraseña de las mesas.
 
 ## Cómo se usa
-1. Cargar a todos en la pestaña Mesas: botón **Importar Excel / CSV** con la planilla modelo (columnas `Nombre, +1, Acompañante, Grupo, Celular, Notas, Mesa`), o "Pegar lista". Una fila por invitación: si una pareja recibe un solo link, va en una fila con +1. Si se vuelve a importar la planilla, los que ya estaban (mismo nombre) se actualizan y mantienen su link.
+1. Cargar a todos en la pestaña Mesas: botón **Importar Excel / CSV** con la planilla modelo (columnas `Nombre, Apellido, +1, Acompañante, Grupo, Celular, Notas, Mesa`; el saludo usa solo el Nombre), o "Pegar lista". Una fila por invitación: si una pareja recibe un solo link, va en una fila con +1. Si se vuelve a importar la planilla, los que ya estaban (mismo nombre) se actualizan y mantienen su link.
 2. Cada invitado tiene un código propio que se crea solo. Su link aparece al editarlo y en la pestaña Envíos.
 3. En **Envíos**: cargar el celular (ej. `11 2345 6789`), tocar **WhatsApp** → se abre el chat con el mensaje listo y queda marcada como enviada. Los textos de los mensajes se editan arriba (`{nombre}` y `{link}` se completan solos).
 4. Las confirmaciones aparecen solas: en Envíos (con acompañante, comida y mensaje) y en Mesas (✓ o "no viene"). Quien no viene no se saca solo de la mesa: se marca para que lo saquen ustedes.
