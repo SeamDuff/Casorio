@@ -130,11 +130,11 @@
   <div class="toolbar">
     <button class="btn" onclick="openPaste()">Pegar lista</button>
     <button class="btn" onclick="exportJSON()">Guardar copia (JSON)</button>
-    <button class="btn" onclick="document.getElementById('fileIn').click()">Abrir copia / CSV</button>
+    <button class="btn" onclick="document.getElementById('fileIn').click()" title="Planilla de invitados (.xlsx o .csv) o copia guardada (.json)">Importar Excel / CSV</button>
     <button class="btn" onclick="exportCSV()">Exportar CSV</button>
     <button class="btn" onclick="window.print()">Imprimir</button>
     <button class="btn danger" onclick="resetAll()">Empezar de cero</button>
-    <input type="file" id="fileIn" accept=".json,.csv,.txt" hidden onchange="importFile(this.files[0]);this.value=''">
+    <input type="file" id="fileIn" accept=".xlsx,.csv,.txt,.json" hidden onchange="importFile(this.files[0]);this.value=''">
   </div>
 </header>
 
@@ -690,38 +690,101 @@ function parseCSV(text){
     else if(c==='"') q=true; else if(c===sep){row.push(cell);cell='';} else if(c==='\n'){row.push(cell);rows.push(row);row=[];cell='';} else if(c!=='\r') cell+=c; }
   if(cell||row.length){row.push(cell);rows.push(row);} return rows;
 }
-function importFile(file){
+// ---------- leer Excel (.xlsx) sin librerías: es un zip con XML adentro ----------
+async function readXlsx(file){
+  const buf = new Uint8Array(await file.arrayBuffer()), dv = new DataView(buf.buffer);
+  let e = buf.length - 22; while(e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if(e < 0) throw new Error('no es un xlsx');
+  const files = {}; let p = dv.getUint32(e + 16, true);
+  for(let i = 0, n = dv.getUint16(e + 10, true); i < n; i++){
+    const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    files[new TextDecoder().decode(buf.subarray(p + 46, p + 46 + nl))] = { method, size, off };
+    p += 46 + nl + xl + cl;
+  }
+  async function leer(name){
+    const f = files[name]; if(!f) return null;
+    const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true);
+    const data = buf.subarray(start, start + f.size);
+    if(f.method === 0) return new TextDecoder().decode(data);
+    const ds = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return await new Response(ds).text();
+  }
+  const xml = t => new DOMParser().parseFromString(t, 'application/xml');
+  const tx = el => [...el.getElementsByTagName('t')].map(t => t.textContent).join('');
+  const ss = await leer('xl/sharedStrings.xml');
+  const strings = ss ? [...xml(ss).getElementsByTagName('si')].map(tx) : [];
+  // hoja: la que se llame "Invitados" o la primera
+  const wb = xml(await leer('xl/workbook.xml')), rels = xml(await leer('xl/_rels/workbook.xml.rels'));
+  const hojas = [...wb.getElementsByTagName('sheet')];
+  const hoja = hojas.find(h => /invitad/i.test(h.getAttribute('name'))) || hojas[0];
+  const rid = hoja.getAttribute('r:id') || hoja.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+  const rel = [...rels.getElementsByTagName('Relationship')].find(r => r.getAttribute('Id') === rid);
+  let target = rel.getAttribute('Target'); target = target.startsWith('/') ? target.slice(1) : 'xl/' + target;
+  const sheet = xml(await leer(target));
+  const col = ref => { let n = 0; for(const ch of ref.replace(/\d+/g, '')) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+  return [...sheet.getElementsByTagName('row')].map(row => {
+    const out = [];
+    for(const c of row.getElementsByTagName('c')){
+      const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0];
+      out[col(c.getAttribute('r'))] = t === 's' ? (strings[Number(v && v.textContent)] || '') : t === 'inlineStr' ? tx(c) : (v ? v.textContent : '');
+    }
+    return Array.from(out, x => x == null ? '' : String(x));
+  });
+}
+
+const normName = s => String(s||'').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ');
+// Importa filas de una planilla. Si un invitado ya está (mismo nombre), se actualiza y mantiene su código/link.
+function importRows(rows){
+  rows = rows.filter(r=>r.some(c=>String(c).trim()));
+  if(!rows.length) return alert('La planilla está vacía.');
+  const head = rows[0].map(h=>String(h).trim().toLowerCase());
+  const idx = k => head.findIndex(h=>h.startsWith(k));
+  const hasHead = idx('nombre')>=0;
+  const I = hasHead ? {n:idx('nombre'),p:idx('+1'),a:idx('acomp'),g:idx('grupo'),o:idx('nota'),m:idx('mesa'),t:Math.max(idx('celu'),idx('tel'))} : {n:0,p:1,a:-1,g:2,o:3,m:-1,t:4};
+  const body = hasHead ? rows.slice(1) : rows;
+  const vistos = new Set(); let nuevos=0, actualizados=0;
+  const plan = [];
+  body.forEach(r=>{
+    const get = i => i>=0 ? String(r[i]||'').trim() : '';
+    const pl = get(I.p).toLowerCase(), acomp = get(I.a);
+    const plusCol = ['no','0','n','false','-'].includes(pl) ? 'no' : (acomp || get(I.p));
+    const g = parseLine([get(I.n).replace(/[\t;]/g,' '), plusCol, get(I.g), get(I.o), get(I.t)].map(x=>x.replace(/[\t]/g,' ')).join('\t')); if(!g) return;
+    plan.push({ g, mesa:get(I.m) });
+  });
+  if(!plan.length) return alert('No encontré invitados. ¿La primera columna es "Nombre"?');
+  const existentes = new Map(state.guests.map(g=>[normName(g.name), g]));
+  plan.forEach(x=>vistos.add(normName(x.g.name)));
+  const sobran = state.guests.filter(g=>!vistos.has(normName(g.name)));
+  const yaEstan = plan.filter(x=>existentes.has(normName(x.g.name))).length;
+  let borrar = false;
+  if(sobran.length) borrar = confirm(`La planilla tiene ${plan.length} invitados (${plan.length-yaEstan} nuevos, ${yaEstan} que ya estaban y se actualizan).\n\nEn la página hay ${sobran.length} que NO están en la planilla (por ejemplo: ${sobran.slice(0,3).map(g=>g.name).join(', ')}).\n\nAceptar = borrarlos · Cancelar = dejarlos`);
+  if(borrar){ const ids = new Set(sobran.map(g=>g.id)); state.guests = state.guests.filter(g=>!ids.has(g.id)); }
+  plan.forEach(({g, mesa})=>{
+    if(mesa){ let t = state.tables.find(t=>t.name.toLowerCase()===mesa.toLowerCase()); if(!t){ t={id:uid(),name:mesa,capacity:10,shape:'redonda'}; state.tables.push(t);} g.tableId=t.id; }
+    const ex = existentes.get(normName(g.name));
+    if(ex && state.guests.includes(ex)){
+      ex.plusOne = g.plusOne; ex.plusOneName = g.plusOne ? (g.plusOneName || ex.plusOneName || '') : '';
+      for(const k of ['group','notes','phone']) if(g[k]) ex[k] = g[k];
+      if(g.tableId) ex.tableId = g.tableId;
+      actualizados++;
+    } else { state.guests.push(g); existentes.set(normName(g.name), g); nuevos++; }
+  });
+  commit(); toast(`Listo: ${nuevos} nuevos, ${actualizados} actualizados${borrar?`, ${sobran.length} borrados`:''}`);
+}
+
+async function importFile(file){
   if(!file) return;
-  const r = new FileReader();
-  r.onload = () => {
-    const text = String(r.result).replace(/^﻿/,'');
-    try{
-      if(file.name.endsWith('.json')){
-        const s = JSON.parse(text); if(!Array.isArray(s.guests)||!Array.isArray(s.tables)) throw 0;
-        if(!confirm('Esto reemplaza todo lo actual por la copia. ¿Seguir?')) return;
-        state = s; commit(); toast('Copia cargada');
-      } else {
-        const rows = parseCSV(text).filter(r=>r.some(c=>c.trim()));
-        const head = rows[0].map(h=>h.trim().toLowerCase());
-        const idx = k => head.findIndex(h=>h.startsWith(k));
-        const hasHead = idx('nombre')>=0;
-        const I = hasHead ? {n:idx('nombre'),p:idx('+1'),a:idx('acomp'),g:idx('grupo'),o:idx('nota'),m:idx('mesa'),t:Math.max(idx('celu'),idx('tel'))} : {n:0,p:1,a:-1,g:2,o:3,m:-1,t:4};
-        const body = hasHead ? rows.slice(1) : rows;
-        const replace = confirm('¿Reemplazar los invitados actuales? (Aceptar = reemplazar, Cancelar = sumar a la lista)');
-        if(replace) state.guests = [];
-        let n=0;
-        body.forEach(r=>{
-          const get = i => i>=0 ? (r[i]||'').trim() : '';
-          const g = parseLine([get(I.n), get(I.a) || get(I.p), get(I.g), get(I.o), get(I.t)].join('\t')); if(!g) return;
-          const mesa = get(I.m);
-          if(mesa){ let t = state.tables.find(t=>t.name.toLowerCase()===mesa.toLowerCase()); if(!t){ t={id:uid(),name:mesa,capacity:10,shape:'redonda'}; state.tables.push(t);} g.tableId=t.id; }
-          state.guests.push(g); n++;
-        });
-        commit(); toast(`Importé ${n} invitados`);
-      }
-    }catch(e){ alert('No pude leer el archivo. ¿Es un JSON guardado desde acá o un CSV?'); }
-  };
-  r.readAsText(file);
+  const name = file.name.toLowerCase();
+  try{
+    if(name.endsWith('.xlsx')) return importRows(await readXlsx(file));
+    if(name.endsWith('.xls') || name.endsWith('.numbers') || name.endsWith('.ods')) return alert('Guardala como Excel (.xlsx) o CSV y probá de nuevo.');
+    const text = (await file.text()).replace(/^﻿/,'');
+    if(name.endsWith('.json')){
+      const s = JSON.parse(text); if(!Array.isArray(s.guests)||!Array.isArray(s.tables)) throw 0;
+      if(!confirm('Esto reemplaza todo lo actual por la copia. ¿Seguir?')) return;
+      state = s; commit(); toast('Copia cargada');
+    } else importRows(parseCSV(text));
+  }catch(e){ console.error(e); alert('No pude leer el archivo. Tiene que ser la planilla en Excel (.xlsx), un CSV o una copia JSON guardada desde acá.'); }
 }
 
 function resetAll(){
