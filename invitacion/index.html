@@ -799,7 +799,6 @@ const novios = `${EVENTO.novia} & ${EVENTO.novio}`;
 $("lacre-iniciales").textContent = EVENTO.iniciales;
 if (INV.nombre) {
   $("sobre-nombre").textContent = INV.nombre;
-  $("sobre-pases").textContent = INV.mas1 ? "Válida para 2 personas" : "Válida para 1 persona";
 } else {
   $("sobre-para").textContent = "Tenemos una invitación";
   $("sobre-nombre").textContent = "para vos";
@@ -827,7 +826,7 @@ if (INV.nombre) {
   $("saludo-nombre").classList.add("oculto");
 }
 $("saludo-texto").innerHTML = INV.mas1
-  ? `Con muchísima alegría queremos invitarte a vos y a tu acompañante a celebrar nuestro casamiento.`
+  ? `Con muchísima alegría queremos invitarlos a celebrar nuestro casamiento.`
   : `Con muchísima alegría queremos invitarte a celebrar nuestro casamiento.`;
 $("pregunta-asiste").textContent = INV.mas1 ? "¿Vienen?" : "¿Venís?";
 if (INV.mas1) { $("bloque-mas1").classList.remove("oculto"); $("op-si").textContent = "¡Sí, ahí estaremos!"; }
