@@ -42,6 +42,11 @@
   .tag.diet{background:#fff;border:1px solid var(--warn);color:var(--warn)}
   .guest .x{opacity:.4;cursor:pointer;border:none;background:none;font-size:14px;padding:0 2px}
   .guest .x:hover{opacity:1}
+  .guest .ed{opacity:.45;cursor:pointer;border:none;background:none;font-size:13px;padding:0 2px}
+  .guest .ed:hover{opacity:1}
+  .rfil{display:flex;flex-wrap:wrap;gap:4px}
+  .rfil button{border:1px solid var(--line);background:#fff;border-radius:14px;padding:2px 9px;font-size:11px;cursor:pointer;color:var(--ink)}
+  .rfil button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
   section{padding:16px 20px}
   .tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:12px}
   .table{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;transition:.15s}
@@ -80,6 +85,7 @@
   body:not(.view-envios) #envios{display:none}
   .tag.si{background:var(--ok);color:#fff}
   .tag.no{background:var(--bad);color:#fff}
+  .guest.dim{opacity:.35}
   .guest.novienen .n{text-decoration:line-through;opacity:.6}
   #envios{padding:16px 20px;max-width:1100px;margin:0 auto;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px}
   #envios h2{font-family:Georgia,serif;font-weight:normal;font-size:18px;margin:22px 0 8px}
@@ -110,7 +116,7 @@
   @media (max-width:700px){ .erow{grid-template-columns:1fr} .erow .acc{justify-content:flex-start} }
   @media (max-width:800px){ main{grid-template-columns:1fr} aside{border-right:none;border-bottom:1px solid var(--line)} .pool{max-height:300px} }
   @media print{
-    header .toolbar, header .tabs, aside, .no-print, .tfoot, .guest .x, #envios{display:none!important}
+    header .toolbar, header .tabs, aside, .no-print, .tfoot, .guest .x, .guest .ed, #envios{display:none!important}
     body.view-envios main{display:block!important}
     header{position:static;border:none}
     main{display:block}
@@ -144,10 +150,11 @@
     <div class="row">
       <input type="text" id="q" placeholder="Buscar…" oninput="render()">
     </div>
+    <div class="rfil" id="rfil"></div>
     <div class="legend" id="legend"></div>
     <div class="pool" id="pool" data-drop="pool"></div>
     <button class="btn primary" onclick="openGuest()">+ Agregar invitado</button>
-    <p class="hint">En compu: arrastrá. En celu: tocá un invitado y después tocá la mesa. Doble clic (o mantener) sobre un invitado para editarlo. El +1 ocupa un lugar más.</p>
+    <p class="hint">En compu: arrastrá. En celu: tocá un invitado y después tocá la mesa. Tocá ✎ (o doble clic) para editar a un invitado. El +1 ocupa un lugar más.</p>
   </aside>
 
   <section>
@@ -232,7 +239,8 @@ Abuela Rosa; no; Familia novia; silla cerca del baño"></textarea>
 <script>
 const KEY = 'casamiento-mesas-v1';
 const PALETTE = ['var(--g1)','var(--g2)','var(--g3)','var(--g4)','var(--g5)','var(--g6)','var(--g7)','var(--g8)'];
-let state, selectedId = null, editingId = null, groupFilter = null;
+let state, selectedId = null, editingId = null, groupFilter = null, respFilter = 'todos';
+const RFIL = { todos:['Todos',g=>true], si:['Confirmados',g=>resp(g)?.asiste==='Sí'], pend:['Sin respuesta',g=>!resp(g)], no:['No vienen',g=>resp(g)?.asiste==='No'] };
 
 const uid = () => Math.random().toString(36).slice(2,10);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -393,6 +401,7 @@ function guestHTML(g){
     ${r?(r.asiste==='Sí'?`<span class="tag si" title="Confirmó ${r.cantidad}">✓ ${r.cantidad}</span>`:'<span class="tag no" title="No viene">no viene</span>'):''}
     ${notes?`<span class="tag diet" title="${esc(notes)}">${esc(notes.length>14?notes.slice(0,13)+'…':notes)}</span>`:''}
     ${g.plusOne?'<span class="tag plus" title="Ocupa 2 lugares">+1</span>':''}
+    <button class="ed" title="Editar" data-edit="${g.id}">✎</button>
     ${g.tableId?`<button class="x" title="Sacar de la mesa" data-unseat="${g.id}">✕</button>`:''}
   </div>`;
 }
@@ -416,9 +425,10 @@ function tableSVG(t, n){
 function render(){
   document.getElementById('title').firstChild.textContent = state.title || 'Mesas del casamiento';
   const q = document.getElementById('q').value.trim().toLowerCase();
-  const match = g => (!q || [full(g),g.plusOneName,g.group,g.notes].join(' ').toLowerCase().includes(q)) && (!groupFilter || g.group===groupFilter);
+  const match = g => (!q || [full(g),g.plusOneName,g.group,g.notes].join(' ').toLowerCase().includes(q)) && (!groupFilter || g.group===groupFilter) && RFIL[respFilter][1](g);
 
   // legend
+  document.getElementById('rfil').innerHTML = Object.entries(RFIL).map(([k,[t,f]])=>`<button class="${respFilter===k?'on':''}" data-rfil="${k}">${t} ${state.guests.filter(f).length}</button>`).join('');
   document.getElementById('legend').innerHTML = groups().map(gr=>`<span class="${groupFilter===gr?'on':''}" data-group="${esc(gr)}" style="background:${groupColor(gr)}">${esc(gr)}</span>`).join('');
 
   // pool
@@ -434,7 +444,7 @@ function render(){
     return `<div class="table ${cls} ${selectedId?'target':''}" data-drop="${t.id}">
       <div class="thead"><input value="${esc(t.name)}" data-tname="${t.id}"><span class="cap">${n}/${t.capacity}${n>t.capacity?' ¡pasada!':''}</span></div>
       <div class="viz">${tableSVG(t,n)}</div>
-      <div class="tguests">${gs.map(guestHTML).join('') || '<p class="hint" style="text-align:center">Soltá invitados acá</p>'}</div>
+      <div class="tguests">${gs.map(g=>respFilter!=='todos'&&!RFIL[respFilter][1](g)?guestHTML(g).replace('class="guest ','class="guest dim '):guestHTML(g)).join('') || '<p class="hint" style="text-align:center">Soltá invitados acá</p>'}</div>
       ${diets?`<div class="hint">⚠ ${diets} con notas de comida/otras</div>`:''}
       ${gs.some(g=>resp(g)?.asiste==='No')?`<div class="hint" style="color:var(--bad)">✕ ${gs.filter(g=>resp(g)?.asiste==='No').length} no vienen: sacalos para liberar lugar</div>`:''}
       <div class="tfoot">Lugares <input type="number" min="1" max="30" value="${t.capacity}" data-tcap="${t.id}">
@@ -519,6 +529,7 @@ function renderEnvios(){
       <div class="acc">
         ${waLink(msgs().invite,'sent')}
         ${e==='env'?waLink(msgs().reminder,'rem'):''}
+        <button class="btn small" data-edit="${g.id}">Editar</button>
         <button class="btn small" data-copy="${g.id}">Copiar link</button>
         ${e==='nuevo'?`<button class="btn small" data-mark="${g.id}">Marcar enviada</button>`:''}
         ${e==='env'?`<button class="btn small" data-unmark="${g.id}" title="Volver a 'sin enviar'">↺</button>`:''}
@@ -571,6 +582,8 @@ document.addEventListener('drop', e=>{ const d=e.target.closest('[data-drop]'); 
 document.addEventListener('click', e=>{
   const un = e.target.closest('[data-unseat]'); if(un){ seat(un.dataset.unseat,'pool'); return; }
   const del = e.target.closest('[data-tdel]'); if(del){ delTable(del.dataset.tdel); return; }
+  const rf = e.target.closest('[data-rfil]'); if(rf){ respFilter = rf.dataset.rfil; render(); return; }
+  const ed = e.target.closest('[data-edit]'); if(ed){ openGuest(ed.dataset.edit); return; }
   const lg = e.target.closest('[data-group]'); if(lg){ groupFilter = groupFilter===lg.dataset.group?null:lg.dataset.group; render(); return; }
   const g = e.target.closest('.guest');
   if(g){ selectedId = selectedId===g.dataset.id ? null : g.dataset.id; render(); return; }
