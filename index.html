@@ -81,8 +81,23 @@
   .tabs{display:flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px}
   .tabs button{border:none;background:none;padding:6px 14px;border-radius:7px;cursor:pointer;color:var(--muted)}
   .tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
-  body.view-envios main, body.view-envios .toolbar, body.view-envios #stats{display:none}
+  body.view-envios main, body.view-envios .toolbar, body.view-envios #stats,
+  body.view-regalos main, body.view-regalos .toolbar, body.view-regalos #stats{display:none}
   body:not(.view-envios) #envios{display:none}
+  body:not(.view-regalos) #regalos{display:none}
+  #regalos{padding:16px 20px;max-width:1100px;margin:0 auto;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px}
+  #regalos h2{font-family:Georgia,serif;font-weight:normal;font-size:18px;margin:22px 0 8px}
+  .gform{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:2fr 1fr 110px 1.4fr auto;gap:8px;align-items:end}
+  .gform label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+  .gcfg{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;font-size:13px;color:var(--muted)}
+  .gcfg input{width:110px;display:inline-block}
+  .gtable{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:8px}
+  .gtable th,.gtable td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;font-size:13.5px}
+  .gtable th{font-weight:600;color:var(--muted);font-size:12px;background:#fdfbf8}
+  .gtable td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .gbar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:6px}
+  .gbar div{height:100%;background:var(--ok)}
+  @media (max-width:700px){ .gform{grid-template-columns:1fr 1fr} .gform .full{grid-column:1/-1} .gtable .hide-m{display:none} }
   .tag.si{background:var(--ok);color:#fff}
   .tag.no{background:var(--bad);color:#fff}
   .guest.dim{opacity:.35}
@@ -116,7 +131,7 @@
   @media (max-width:700px){ .erow{grid-template-columns:1fr} .erow .acc{justify-content:flex-start} }
   @media (max-width:800px){ main{grid-template-columns:1fr} aside{border-right:none;border-bottom:1px solid var(--line)} .pool{max-height:300px} }
   @media print{
-    header .toolbar, header .tabs, aside, .no-print, .tfoot, .guest .x, .guest .ed, #envios{display:none!important}
+    header .toolbar, header .tabs, aside, .no-print, .tfoot, .guest .x, .guest .ed, #envios, #regalos{display:none!important}
     body.view-envios main{display:block!important}
     header{position:static;border:none}
     main{display:block}
@@ -131,7 +146,7 @@
 <body>
 <header>
   <h1 id="title">Mesas del casamiento<small id="sync">Arrastrá invitados a las mesas · se guarda solo en este navegador</small></h1>
-  <nav class="tabs"><button id="tabMesas" class="on" onclick="setView('mesas')">Mesas</button><button id="tabEnvios" onclick="setView('envios')">Envíos</button></nav>
+  <nav class="tabs"><button id="tabMesas" class="on" onclick="setView('mesas')">Mesas</button><button id="tabEnvios" onclick="setView('envios')">Envíos</button><button id="tabRegalos" onclick="setView('regalos')">Regalos</button></nav>
   <div class="stats" id="stats"></div>
   <div class="toolbar">
     <button class="btn" onclick="openPaste()">Pegar lista</button>
@@ -168,6 +183,31 @@
     <div class="tables" id="tables"></div>
   </section>
 </main>
+
+<div id="regalos">
+  <div class="env-stats" id="gStats"></div>
+  <div class="gbar" id="gBarWrap" style="display:none"><div id="gBar"></div></div>
+  <div class="hint" id="gBarTxt" style="margin-top:4px"></div>
+  <h2>Anotar un regalo</h2>
+  <div class="gform">
+    <div class="full"><label>De quién</label><input type="text" id="gfFrom" list="gfList" placeholder="Empezá a escribir un invitado (o cualquier nombre)"><datalist id="gfList"></datalist></div>
+    <div><label>Monto</label><input type="text" id="gfAmount" inputmode="decimal" placeholder="Ej: 50000"></div>
+    <div><label>Moneda</label><select id="gfCur"><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></div>
+    <div class="full"><label>Nota (opcional)</label><input type="text" id="gfNote" placeholder="Ej: transferencia, sobre en la fiesta, regalo físico…"></div>
+    <div class="full"><button class="btn primary" onclick="addGift()">Agregar</button></div>
+  </div>
+  <div class="gcfg">
+    <span>Dólar a <input type="text" id="gcRate" inputmode="decimal" placeholder="Ej: 1200"> pesos</span>
+    <span>Costo por persona <input type="text" id="gcCost" inputmode="decimal" placeholder="Ej: 80000"> pesos</span>
+    <span class="hint">Con estos dos datos calculo el total en pesos y cuánto recuperaron del costo de la fiesta (confirmados × costo por persona).</span>
+  </div>
+  <h2>Regalos anotados</h2>
+  <div class="env-filtros" style="margin-top:0"><input type="text" id="gq" placeholder="Buscar…" oninput="renderRegalos()"><button class="btn small" onclick="exportGifts()">Exportar CSV</button></div>
+  <div id="gList"></div>
+  <h2>Invitados que todavía no figuran con regalo</h2>
+  <p class="hint">Solo los que confirmaron. Sirve para no olvidarse de nadie al revisar transferencias.</p>
+  <div id="gMissing"></div>
+</div>
 
 <div id="envios">
   <div class="env-stats" id="envStats"></div>
@@ -469,12 +509,74 @@ function render(){
 
   document.getElementById('groupList').innerHTML = groups().map(g=>`<option value="${esc(g)}">`).join('');
   if(view==='envios') renderEnvios();
+  if(view==='regalos') renderRegalos();
 }
+
+// ---------- pestaña Regalos ----------
+// state.gifts = [{id, guestId (o null), from, amount, currency:'ARS'|'USD', note, at}]
+const num = v => { const t = String(v||'').replace(/[^\d.,]/g,''); if(!t) return 0;
+  // "50.000" o "50.000,50" (formato argentino) o "50000.5"
+  const n = /,\d{1,2}$/.test(t) ? t.replace(/\./g,'').replace(',','.') : (/^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g,'') : t.replace(/,/g,''));
+  return Number(n) || 0; };
+const money = (n, cur) => (cur==='USD' ? 'US$ ' : '$ ') + Math.round(n).toLocaleString('es-AR');
+function guestByLabel(label){ const l = normName(label); return state.guests.find(g=>normName(full(g))===l) || null; }
+function addGift(){
+  const from = document.getElementById('gfFrom').value.trim(), amount = num(document.getElementById('gfAmount').value);
+  if(!from) return toast('Poné de quién es el regalo');
+  if(!amount && !document.getElementById('gfNote').value.trim()) return toast('Poné el monto (o una nota si es un regalo físico)');
+  const g = guestByLabel(from);
+  (state.gifts ||= []).push({ id:uid(), guestId: g ? g.id : null, from: g ? full(g) : from, amount, currency: document.getElementById('gfCur').value,
+    note: document.getElementById('gfNote').value.trim(), at: new Date().toISOString() });
+  ['gfFrom','gfAmount','gfNote'].forEach(id=>document.getElementById(id).value='');
+  commit(); toast('Regalo anotado'); document.getElementById('gfFrom').focus();
+}
+function delGift(id){ if(!confirm('¿Borrar este regalo?')) return; state.gifts = (state.gifts||[]).filter(x=>x.id!==id); commit(); }
+function giftTotals(){
+  const G = state.gifts||[], c = state.giftCfg||{}, rate = num(c.rate), cost = num(c.cost);
+  const ars = G.filter(x=>x.currency!=='USD').reduce((a,x)=>a+x.amount,0), usd = G.filter(x=>x.currency==='USD').reduce((a,x)=>a+x.amount,0);
+  const personas = state.guests.reduce((a,g)=>a+(resp(g)?.asiste==='Sí'?resp(g).cantidad:0),0);
+  return { ars, usd, rate, cost, total: rate ? ars + usd*rate : null, costo: cost && personas ? cost*personas : null, personas };
+}
+function renderRegalos(){
+  const G = state.gifts||[], T = giftTotals();
+  const quienes = new Set(G.map(x=>x.guestId||('x:'+normName(x.from)))).size;
+  document.getElementById('gStats').innerHTML = `
+    <div><b>${money(T.ars,'ARS')}</b>en pesos</div>
+    <div><b>${money(T.usd,'USD')}</b>en dólares</div>
+    ${T.total!=null?`<div><b>${money(T.total,'ARS')}</b>total en pesos (dólar a ${money(T.rate,'ARS')})</div>`:''}
+    <div><b>${quienes}</b>${quienes===1?'regalo':'regalos'} de personas distintas</div>
+    ${T.costo!=null?`<div><b>${money(T.costo,'ARS')}</b>costo (${T.personas} confirmados)</div>`:''}`;
+  const show = T.total!=null && T.costo;
+  document.getElementById('gBarWrap').style.display = show ? '' : 'none';
+  if(show){ const pct = Math.round(100*T.total/T.costo); document.getElementById('gBar').style.width = Math.min(100,pct)+'%';
+    document.getElementById('gBarTxt').textContent = `Recuperaron el ${pct}% del costo de la fiesta${pct<100?` · faltan ${money(T.costo-T.total,'ARS')}`:' 🎉'}`; }
+  else document.getElementById('gBarTxt').textContent = T.rate ? 'Cargá el costo por persona para ver cuánto recuperaron.' : 'Cargá el valor del dólar y el costo por persona para ver cuánto recuperaron.';
+  document.getElementById('gfList').innerHTML = [...state.guests].sort((a,b)=>full(a).localeCompare(full(b),'es')).map(g=>`<option value="${esc(full(g))}">`).join('');
+  const q = normName(document.getElementById('gq').value);
+  const rows = [...G].reverse().filter(x=>!q || normName([x.from,x.note].join(' ')).includes(q));
+  document.getElementById('gList').innerHTML = rows.length ? `<table class="gtable"><tr><th>De</th><th class="num">Monto</th><th class="hide-m">Nota</th><th class="hide-m">Anotado</th><th></th></tr>` +
+    rows.map(x=>{ const gg = state.guests.find(g=>g.id===x.guestId); return `<tr><td>${esc(gg?full(gg):x.from)}${gg?'':' <span class="tag" title="No está en la lista de invitados">fuera de lista</span>'}</td><td class="num">${x.amount?money(x.amount,x.currency):'—'}</td><td class="hide-m">${esc(x.note||'')}</td><td class="hide-m">${fdate(x.at)}</td><td><button class="btn small danger" onclick="delGift('${x.id}')">Borrar</button></td></tr>`; }).join('') + '</table>'
+    : '<p class="hint">Todavía no anotaron regalos.</p>';
+  const con = new Set(G.map(x=>x.guestId).filter(Boolean));
+  const faltan = state.guests.filter(g=>resp(g)?.asiste==='Sí' && !con.has(g.id)).sort((a,b)=>full(a).localeCompare(full(b),'es'));
+  document.getElementById('gMissing').innerHTML = faltan.length ? faltan.map(g=>`<button class="chip" onclick="document.getElementById('gfFrom').value=this.dataset.n;document.getElementById('gfAmount').focus()" data-n="${esc(full(g))}">${esc(full(g))}</button>`).join(' ')
+    : '<p class="hint">Nadie pendiente.</p>';
+}
+function exportGifts(){
+  const rows = [['De','En la lista','Monto','Moneda','Nota','Fecha']].concat((state.gifts||[]).map(x=>[x.from,x.guestId?'si':'no',x.amount,x.currency,x.note||'',fdate(x.at)]));
+  download(`regalos-${stamp()}.csv`, '\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\n'), 'text/csv');
+}
+document.addEventListener('change', e=>{
+  if(e.target.id==='gcRate' || e.target.id==='gcCost'){ state.giftCfg = { rate: document.getElementById('gcRate').value.trim(), cost: document.getElementById('gcCost').value.trim() }; commit(); }
+});
+document.addEventListener('keydown', e=>{ if(e.key==='Enter' && ['gfFrom','gfAmount','gfNote'].includes(e.target.id)) addGift(); });
 
 // ---------- pestaña Envíos ----------
 let view = 'mesas', envFiltro = 'todos';
 function setView(v){
-  view = v; document.body.classList.toggle('view-envios', v==='envios');
+  view = v; document.body.classList.toggle('view-envios', v==='envios'); document.body.classList.toggle('view-regalos', v==='regalos');
+  document.getElementById('tabRegalos').classList.toggle('on', v==='regalos');
+  if(v==='regalos'){ const c = state.giftCfg||{}; document.getElementById('gcRate').value = c.rate||''; document.getElementById('gcCost').value = c.cost||''; loadRsvp(); }
   document.getElementById('tabMesas').classList.toggle('on', v==='mesas');
   document.getElementById('tabEnvios').classList.toggle('on', v==='envios');
   if(v==='envios'){ const m = msgs(); document.getElementById('msgInvite').value = m.invite; document.getElementById('msgReminder').value = m.reminder; loadRsvp(); }
