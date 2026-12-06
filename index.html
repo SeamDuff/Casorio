@@ -73,7 +73,7 @@
   .tables.plano .thead .tmove{display:inline}
   .table.mini{padding:8px 10px;gap:4px}
   .table.mini .thead b{font-weight:normal;font-family:Georgia,serif;font-size:15px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .table.mini .mgr{font-family:system-ui,sans-serif;font-size:11.5px;color:var(--muted);line-height:1.35}
+  .table.mini .mgr{cursor:pointer;font-family:system-ui,sans-serif;font-size:11.5px;color:var(--muted);line-height:1.35}
   .tables.plano{display:block;position:relative;overflow:auto;min-height:420px;border:1px dashed var(--line);border-radius:14px;background:repeating-linear-gradient(0deg,transparent 0 39px,rgba(0,0,0,.035) 39px 40px),repeating-linear-gradient(90deg,transparent 0 39px,rgba(0,0,0,.035) 39px 40px)}
   .tables.plano .table{position:absolute;width:230px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
   .tables.plano .table.mini{width:max-content;min-width:150px;max-width:260px}
@@ -502,6 +502,7 @@ function render(){
   const tablesEl = document.getElementById('tables');
   const plano = layout==='plano';
   tablesEl.classList.toggle('plano', plano);
+  if(!plano) tablesEl.style.height = '';
   document.getElementById('lyGrid').classList.toggle('on', !plano);
   document.getElementById('lyPlano').classList.toggle('on', plano);
   document.getElementById('miniAll').textContent = state.tables.length && state.tables.every(t=>miniSet.has(t.id)) ? 'Expandir todas' : 'Minimizar todas';
@@ -518,7 +519,7 @@ function render(){
       const txt = Object.entries(grs).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${esc(k)} (${v})`).join(' · ');
       return `<div class="table mini ${cls} ${selectedId?'target':''}" data-drop="${t.id}" data-tid="${t.id}"${pos}>
         <div class="thead">${move}<b title="${esc(t.name)}">${esc(t.name)}</b><span class="cap">${n}/${t.capacity}</span><button class="tb" data-tmin="${t.id}" title="Expandir">▸</button></div>
-        <div class="mgr">${txt || 'Vacía'}</div>
+        <div class="mgr" data-tmin="${t.id}" title="${esc(gs.map(full).join(', ') || 'Vacía')}">${txt || 'Vacía'}</div>
       </div>`;
     }
     return `<div class="table ${cls} ${selectedId?'target':''}" data-drop="${t.id}" data-tid="${t.id}"${pos}>
@@ -711,7 +712,9 @@ function commit(){ save(); render(); }
 function seat(gid, tid){
   const g = state.guests.find(x=>x.id===gid); if(!g) return;
   g.tableId = (tid==='pool' || !tid) ? null : tid;
-  if(g.tableId){ const t = state.tables.find(t=>t.id===tid); if(used(tid) > t.capacity) toast(`Ojo: ${t.name} quedó pasada de lugares`); }
+  if(g.tableId){ const t = state.tables.find(t=>t.id===tid);
+    if(used(tid) > t.capacity) toast(`Ojo: ${t.name} quedó pasada de lugares`);
+    else if(miniSet.has(tid)) toast(`${full(g)} → ${t.name} (${used(tid)}/${t.capacity}). Tocá la mesa para verla.`); }
   selectedId = null; commit();
 }
 
@@ -725,7 +728,7 @@ document.addEventListener('drop', e=>{ const d=e.target.closest('[data-drop]'); 
 document.addEventListener('click', e=>{
   const un = e.target.closest('[data-unseat]'); if(un){ seat(un.dataset.unseat,'pool'); return; }
   const del = e.target.closest('[data-tdel]'); if(del){ delTable(del.dataset.tdel); return; }
-  const mn = e.target.closest('[data-tmin]'); if(mn){ const id = mn.dataset.tmin; miniSet.has(id) ? miniSet.delete(id) : miniSet.add(id); saveMini(); render(); return; }
+  const mn = e.target.closest('[data-tmin]'); if(mn && !(selectedId && mn.classList.contains('mgr'))){ const id = mn.dataset.tmin; miniSet.has(id) ? miniSet.delete(id) : miniSet.add(id); saveMini(); render(); return; }
   if(e.target.closest('[data-tmove]')) return;
   const rf = e.target.closest('[data-rfil]'); if(rf){ respFilter = rf.dataset.rfil; render(); return; }
   const ed = e.target.closest('[data-edit]'); if(ed){ openGuest(ed.dataset.edit); return; }
