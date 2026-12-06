@@ -298,6 +298,8 @@ Abuela Rosa; no; Familia novia; silla cerca del baño"></textarea>
 const KEY = 'casamiento-mesas-v1';
 const PALETTE = ['var(--g1)','var(--g2)','var(--g3)','var(--g4)','var(--g5)','var(--g6)','var(--g7)','var(--g8)'];
 let state, selectedId = null, editingId = null, groupFilter = null, respFilter = 'todos', mv = null;
+// Si algo falla, mostrarlo en pantalla para poder reportarlo.
+window.addEventListener('error', e=>{ try{ toast('Error: '+(e.message||'desconocido')+' (línea '+(e.lineno||'?')+')'); }catch(_){} });
 // Preferencias de vista de este dispositivo (no se comparten)
 let layout = localStorage.getItem('casamiento-mesas-layout') || 'grilla';
 const miniSet = new Set(JSON.parse(localStorage.getItem('casamiento-mesas-mini') || '[]'));
@@ -485,7 +487,8 @@ function tableSVG(t, n){
 }
 
 function render(){
-  if(mv) return; // no redibujar en medio de un arrastre de mesa
+  if(mv && layout==='plano' && mv.card.isConnected) return; // no redibujar en medio de un arrastre de mesa
+  mv = null;
   document.getElementById('title').firstChild.textContent = state.title || 'Mesas del casamiento';
   const q = document.getElementById('q').value.trim().toLowerCase();
   const match = g => (!q || [full(g),g.plusOneName,g.group,g.notes].join(' ').toLowerCase().includes(q)) && (!groupFilter || g.group===groupFilter) && RFIL[respFilter][1](g);
@@ -719,10 +722,14 @@ function seat(gid, tid){
 }
 
 // drag & drop
-document.addEventListener('dragstart', e=>{ const el=e.target.closest?.('.guest'); if(el){ e.dataTransfer.setData('text/plain', el.dataset.id); e.dataTransfer.effectAllowed='move'; }});
-document.addEventListener('dragover', e=>{ const d=e.target.closest('[data-drop]'); if(d){ e.preventDefault(); document.querySelectorAll('.over').forEach(x=>x!==d&&x.classList.remove('over')); d.classList.add('over'); }});
-document.addEventListener('dragleave', e=>{ const d=e.target.closest('[data-drop]'); if(d && !d.contains(e.relatedTarget)) d.classList.remove('over'); });
-document.addEventListener('drop', e=>{ const d=e.target.closest('[data-drop]'); if(d){ e.preventDefault(); d.classList.remove('over'); seat(e.dataTransfer.getData('text/plain'), d.dataset.drop); }});
+// Arrastrar invitados. Se guarda el id también en una variable, por si el navegador no devuelve el dato al soltar.
+let dragId = null;
+const elOf = t => t && (t.nodeType===1 ? t : t.parentElement);
+document.addEventListener('dragstart', e=>{ const el=elOf(e.target)?.closest('.guest'); if(el){ dragId = el.dataset.id; try{ e.dataTransfer.setData('text/plain', el.dataset.id); }catch(_){} e.dataTransfer.effectAllowed='move'; }});
+document.addEventListener('dragend', ()=>{ dragId = null; document.querySelectorAll('.over').forEach(x=>x.classList.remove('over')); });
+document.addEventListener('dragover', e=>{ const d=elOf(e.target)?.closest('[data-drop]'); if(d){ e.preventDefault(); e.dataTransfer.dropEffect='move'; document.querySelectorAll('.over').forEach(x=>x!==d&&x.classList.remove('over')); d.classList.add('over'); }});
+document.addEventListener('dragleave', e=>{ const d=elOf(e.target)?.closest('[data-drop]'); if(d && !d.contains(e.relatedTarget)) d.classList.remove('over'); });
+document.addEventListener('drop', e=>{ const d=elOf(e.target)?.closest('[data-drop]'); if(d){ e.preventDefault(); d.classList.remove('over'); let id=''; try{ id = e.dataTransfer.getData('text/plain'); }catch(_){} if(!state.guests.some(g=>g.id===id)) id = dragId; dragId = null; if(id) seat(id, d.dataset.drop); }});
 
 // clicks (tap-to-seat, edit, table controls)
 document.addEventListener('click', e=>{
@@ -751,7 +758,7 @@ document.addEventListener('change', e=>{
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && selectedId){ selectedId=null; render(); }});
 
 // ---------- tables ----------
-function setLayout(l){ layout = l; localStorage.setItem('casamiento-mesas-layout', l); render(); }
+function setLayout(l){ mv = null; layout = l; localStorage.setItem('casamiento-mesas-layout', l); render(); }
 function toggleAllMini(){
   const all = state.tables.every(t=>miniSet.has(t.id));
   state.tables.forEach(t=> all ? miniSet.delete(t.id) : miniSet.add(t.id));
