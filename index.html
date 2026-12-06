@@ -48,7 +48,7 @@
   .rfil button{border:1px solid var(--line);background:#fff;border-radius:14px;padding:2px 9px;font-size:11px;cursor:pointer;color:var(--ink)}
   .rfil button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
   section{padding:16px 20px}
-  .tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:12px}
+  .tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:12px;align-items:start}
   .table{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;transition:.15s}
   .table.over{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
   .table.full .cap{color:var(--ok)}
@@ -58,6 +58,8 @@
   .thead{display:flex;align-items:center;gap:6px}
   .thead input{border:none;padding:2px 4px;font-family:Georgia,serif;font-size:16px;background:transparent}
   .thead input:focus{background:var(--accent-soft)}
+  .thead input{flex:1;min-width:0;width:100%}
+  .tables.plano .table:hover{z-index:3}
   .cap{font-family:system-ui,sans-serif;font-size:12px;color:var(--muted);white-space:nowrap}
   .viz{display:flex;justify-content:center}
   .tguests{min-height:40px}
@@ -65,6 +67,20 @@
   .tfoot input{width:56px;padding:3px 6px}
   .tfoot select{width:auto;padding:3px 6px}
   .hint{font-family:system-ui,sans-serif;font-size:12px;color:var(--muted);line-height:1.4}
+  .thead .tb{border:none;background:none;cursor:pointer;font-size:15px;color:var(--muted);padding:0 3px;line-height:1}
+  .thead .tb:hover{color:var(--ink)}
+  .thead .tmove{cursor:grab;touch-action:none;user-select:none;display:none}
+  .tables.plano .thead .tmove{display:inline}
+  .table.mini{padding:8px 10px;gap:4px}
+  .table.mini .thead b{font-weight:normal;font-family:Georgia,serif;font-size:15px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .table.mini .mgr{font-family:system-ui,sans-serif;font-size:11.5px;color:var(--muted);line-height:1.35}
+  .tables.plano{display:block;position:relative;overflow:auto;min-height:420px;border:1px dashed var(--line);border-radius:14px;background:repeating-linear-gradient(0deg,transparent 0 39px,rgba(0,0,0,.035) 39px 40px),repeating-linear-gradient(90deg,transparent 0 39px,rgba(0,0,0,.035) 39px 40px)}
+  .tables.plano .table{position:absolute;width:230px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+  .tables.plano .table.mini{width:max-content;min-width:150px;max-width:260px}
+  .tables.plano .table.moving{box-shadow:0 10px 30px rgba(0,0,0,.18);z-index:5;transition:none;opacity:.95}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{border:none;background:#fff;padding:5px 10px;font-size:12.5px;cursor:pointer;color:var(--ink)}
+  .seg button.on{background:var(--ink);color:#fff}
   dialog{border:none;border-radius:14px;padding:20px;max-width:560px;width:92vw;box-shadow:0 20px 60px rgba(0,0,0,.25)}
   dialog::backdrop{background:rgba(40,30,20,.35)}
   dialog h3{margin:0 0 10px;font-weight:normal}
@@ -169,13 +185,15 @@
     <div class="legend" id="legend"></div>
     <div class="pool" id="pool" data-drop="pool"></div>
     <button class="btn primary" onclick="openGuest()">+ Agregar invitado</button>
-    <p class="hint">En compu: arrastrá. En celu: tocá un invitado y después tocá la mesa. Tocá ✎ (o doble clic) para editar a un invitado. El +1 ocupa un lugar más.</p>
+    <p class="hint">En compu: arrastrá. En celu: tocá un invitado y después tocá la mesa. Tocá ✎ (o doble clic) para editar a un invitado. El +1 ocupa un lugar más. En las mesas, ▾ las minimiza y en la vista Plano las movés desde ⠿.</p>
   </aside>
 
   <section>
-    <div class="row no-print" style="justify-content:space-between">
+    <div class="row no-print" style="justify-content:space-between;flex-wrap:wrap">
       <h2 style="flex:0 0 auto">Mesas</h2>
-      <div class="row" style="flex:0 0 auto;gap:6px">
+      <div class="row" style="flex:0 1 auto;gap:6px;flex-wrap:wrap">
+        <span class="seg" title="Grilla ordenada o plano para acomodar las mesas como en el salón"><button id="lyGrid" onclick="setLayout('grilla')">Grilla</button><button id="lyPlano" onclick="setLayout('plano')">Plano</button></span>
+        <button class="btn" id="miniAll" onclick="toggleAllMini()">Minimizar todas</button>
         <button class="btn" onclick="autoGroup()" title="Sienta a los que quedan sin mesa, juntando por grupo">Sentar el resto por grupo</button>
         <button class="btn primary" onclick="addTable()">+ Mesa</button>
       </div>
@@ -279,7 +297,11 @@ Abuela Rosa; no; Familia novia; silla cerca del baño"></textarea>
 <script>
 const KEY = 'casamiento-mesas-v1';
 const PALETTE = ['var(--g1)','var(--g2)','var(--g3)','var(--g4)','var(--g5)','var(--g6)','var(--g7)','var(--g8)'];
-let state, selectedId = null, editingId = null, groupFilter = null, respFilter = 'todos';
+let state, selectedId = null, editingId = null, groupFilter = null, respFilter = 'todos', mv = null;
+// Preferencias de vista de este dispositivo (no se comparten)
+let layout = localStorage.getItem('casamiento-mesas-layout') || 'grilla';
+const miniSet = new Set(JSON.parse(localStorage.getItem('casamiento-mesas-mini') || '[]'));
+const saveMini = () => localStorage.setItem('casamiento-mesas-mini', JSON.stringify([...miniSet]));
 const RFIL = { todos:['Todos',g=>true], si:['Confirmados',g=>resp(g)?.asiste==='Sí'], pend:['Sin respuesta',g=>!resp(g)], no:['No vienen',g=>resp(g)?.asiste==='No'] };
 
 const uid = () => Math.random().toString(36).slice(2,10);
@@ -463,6 +485,7 @@ function tableSVG(t, n){
 }
 
 function render(){
+  if(mv) return; // no redibujar en medio de un arrastre de mesa
   document.getElementById('title').firstChild.textContent = state.title || 'Mesas del casamiento';
   const q = document.getElementById('q').value.trim().toLowerCase();
   const match = g => (!q || [full(g),g.plusOneName,g.group,g.notes].join(' ').toLowerCase().includes(q)) && (!groupFilter || g.group===groupFilter) && RFIL[respFilter][1](g);
@@ -476,13 +499,30 @@ function render(){
   document.getElementById('pool').innerHTML = pool.map(guestHTML).join('') || '<p class="hint" style="text-align:center">Nadie sin mesa 🎉</p>';
 
   // tables
-  document.getElementById('tables').innerHTML = state.tables.map(t=>{
+  const tablesEl = document.getElementById('tables');
+  const plano = layout==='plano';
+  tablesEl.classList.toggle('plano', plano);
+  document.getElementById('lyGrid').classList.toggle('on', !plano);
+  document.getElementById('lyPlano').classList.toggle('on', plano);
+  document.getElementById('miniAll').textContent = state.tables.length && state.tables.every(t=>miniSet.has(t.id)) ? 'Expandir todas' : 'Minimizar todas';
+  if(plano) placeMissing();
+  tablesEl.innerHTML = state.tables.map(t=>{
     const gs = state.guests.filter(g=>g.tableId===t.id);
     const n = gs.reduce((a,g)=>a+seats(g),0);
     const cls = n>t.capacity?'overflow':(n===t.capacity?'full':'');
     const diets = gs.filter(g=>g.notes).length;
-    return `<div class="table ${cls} ${selectedId?'target':''}" data-drop="${t.id}">
-      <div class="thead"><input value="${esc(t.name)}" data-tname="${t.id}"><span class="cap">${n}/${t.capacity}${n>t.capacity?' ¡pasada!':''}</span></div>
+    const pos = plano ? ` style="left:${t.x}px;top:${t.y}px"` : '';
+    const move = `<span class="tb tmove" data-tmove="${t.id}" title="Arrastrá para mover la mesa">⠿</span>`;
+    if(miniSet.has(t.id)){
+      const grs = {}; gs.forEach(g=>{ const k = g.group||'Sin grupo'; grs[k]=(grs[k]||0)+seats(g); });
+      const txt = Object.entries(grs).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${esc(k)} (${v})`).join(' · ');
+      return `<div class="table mini ${cls} ${selectedId?'target':''}" data-drop="${t.id}" data-tid="${t.id}"${pos}>
+        <div class="thead">${move}<b title="${esc(t.name)}">${esc(t.name)}</b><span class="cap">${n}/${t.capacity}</span><button class="tb" data-tmin="${t.id}" title="Expandir">▸</button></div>
+        <div class="mgr">${txt || 'Vacía'}</div>
+      </div>`;
+    }
+    return `<div class="table ${cls} ${selectedId?'target':''}" data-drop="${t.id}" data-tid="${t.id}"${pos}>
+      <div class="thead">${move}<input value="${esc(t.name)}" data-tname="${t.id}"><span class="cap">${n}/${t.capacity}${n>t.capacity?' ¡pasada!':''}</span><button class="tb" data-tmin="${t.id}" title="Minimizar">▾</button></div>
       <div class="viz">${tableSVG(t,n)}</div>
       <div class="tguests">${gs.map(g=>respFilter!=='todos'&&!RFIL[respFilter][1](g)?guestHTML(g).replace('class="guest ','class="guest dim '):guestHTML(g)).join('') || '<p class="hint" style="text-align:center">Soltá invitados acá</p>'}</div>
       ${diets?`<div class="hint">⚠ ${diets} con notas de comida/otras</div>`:''}
@@ -492,6 +532,7 @@ function render(){
         <span style="flex:1"></span><button class="btn small danger" data-tdel="${t.id}">Borrar</button></div>
     </div>`;
   }).join('');
+  if(plano) fitPlano();
 
   // stats
   const people = state.guests.reduce((a,g)=>a+seats(g),0);
@@ -684,6 +725,8 @@ document.addEventListener('drop', e=>{ const d=e.target.closest('[data-drop]'); 
 document.addEventListener('click', e=>{
   const un = e.target.closest('[data-unseat]'); if(un){ seat(un.dataset.unseat,'pool'); return; }
   const del = e.target.closest('[data-tdel]'); if(del){ delTable(del.dataset.tdel); return; }
+  const mn = e.target.closest('[data-tmin]'); if(mn){ const id = mn.dataset.tmin; miniSet.has(id) ? miniSet.delete(id) : miniSet.add(id); saveMini(); render(); return; }
+  if(e.target.closest('[data-tmove]')) return;
   const rf = e.target.closest('[data-rfil]'); if(rf){ respFilter = rf.dataset.rfil; render(); return; }
   const ed = e.target.closest('[data-edit]'); if(ed){ openGuest(ed.dataset.edit); return; }
   const lg = e.target.closest('[data-group]'); if(lg){ groupFilter = groupFilter===lg.dataset.group?null:lg.dataset.group; render(); return; }
@@ -705,6 +748,52 @@ document.addEventListener('change', e=>{
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && selectedId){ selectedId=null; render(); }});
 
 // ---------- tables ----------
+function setLayout(l){ layout = l; localStorage.setItem('casamiento-mesas-layout', l); render(); }
+function toggleAllMini(){
+  const all = state.tables.every(t=>miniSet.has(t.id));
+  state.tables.forEach(t=> all ? miniSet.delete(t.id) : miniSet.add(t.id));
+  saveMini(); render();
+}
+// Plano: cada mesa guarda su posición (t.x, t.y) en el estado compartido, así los dos ven el mismo plano.
+function placeMissing(){
+  let changed = false;
+  state.tables.forEach((t,i)=>{
+    if(typeof t.x!=='number' || typeof t.y!=='number'){
+      // primer lugar libre en una grilla de 250×180
+      const cols = Math.max(1, Math.floor(((document.getElementById('tables').clientWidth||1000) - 20) / 250));
+      for(let k=0;;k++){
+        const x = 20 + (k%cols)*250, y = 20 + Math.floor(k/cols)*180;
+        if(!state.tables.some(o=>o!==t && typeof o.x==='number' && Math.abs(o.x-x)<120 && Math.abs(o.y-y)<90)){ t.x=x; t.y=y; break; }
+      }
+      changed = true;
+    }
+  });
+  if(changed) save();
+}
+function fitPlano(){
+  const el = document.getElementById('tables'); let h = 0;
+  el.querySelectorAll('.table').forEach(c=>{ h = Math.max(h, c.offsetTop + c.offsetHeight); });
+  el.style.height = Math.max(420, h + 60) + 'px';
+}
+document.addEventListener('pointerdown', e=>{
+  const hd = e.target.closest('[data-tmove]'); if(!hd || layout!=='plano') return;
+  const card = hd.closest('.table'), t = state.tables.find(x=>x.id===hd.dataset.tmove); if(!t) return;
+  e.preventDefault();
+  mv = { t, card, sx:e.clientX, sy:e.clientY, ox:t.x, oy:t.y, id:e.pointerId };
+  card.classList.add('moving'); try{ hd.setPointerCapture(e.pointerId); }catch(_){}
+});
+document.addEventListener('pointermove', e=>{
+  if(!mv || e.pointerId!==mv.id) return;
+  const x = Math.max(0, Math.round((mv.ox + e.clientX - mv.sx)/10)*10), y = Math.max(0, Math.round((mv.oy + e.clientY - mv.sy)/10)*10);
+  mv.card.style.left = x+'px'; mv.card.style.top = y+'px'; mv.x = x; mv.y = y;
+  const el = document.getElementById('tables'); if(y + mv.card.offsetHeight + 60 > el.offsetHeight) el.style.height = (y + mv.card.offsetHeight + 60)+'px';
+});
+const endMove = e=>{
+  if(!mv || e.pointerId!==mv.id) return;
+  const m = mv; mv = null; m.card.classList.remove('moving');
+  if(m.x!==undefined && (m.x!==m.ox || m.y!==m.oy)){ m.t.x = m.x; m.t.y = m.y; commit(); }
+};
+document.addEventListener('pointerup', endMove); document.addEventListener('pointercancel', endMove);
 function addTable(){
   const nums = state.tables.map(t=>parseInt((t.name.match(/\d+/)||[0])[0])).filter(n=>!isNaN(n));
   const cap = state.tables.length ? state.tables[state.tables.length-1].capacity : 10;
@@ -714,7 +803,7 @@ function delTable(id){
   const t = state.tables.find(x=>x.id===id); const n = state.guests.filter(g=>g.tableId===id).length;
   if(n && !confirm(`¿Borrar ${t.name}? Los ${n} invitados vuelven a "sin mesa".`)) return;
   state.guests.forEach(g=>{ if(g.tableId===id) g.tableId=null; });
-  state.tables = state.tables.filter(x=>x.id!==id); commit();
+  state.tables = state.tables.filter(x=>x.id!==id); miniSet.delete(id); saveMini(); commit();
 }
 function autoGroup(){
   // Sienta a los que no tienen mesa: primero grupos grandes, tratando de que un grupo quede junto.
